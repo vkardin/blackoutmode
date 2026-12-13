@@ -22,6 +22,10 @@ type Config struct {
 	StrictCharger bool
 	ECores        bool
 	BTOff         bool
+	BTKeepAudio   bool // keep Bluetooth on for connected headphones
+	BgHold        bool     // hold back busy background programs without power
+	Keep          []string // programs never held back
+	Stretch       bool // dim the screen when the charge may not last
 	PauseServices bool
 	Services      []string
 	PauseVPN      bool
@@ -33,11 +37,14 @@ type Config struct {
 	Widget        string // "off", "auto" (shown in blackout mode) or "on"
 	WidgetCorner  string // "tl", "tr", "bl", "br"
 	WidgetOpacity int
+	WidgetScale   int      // per cent
+	WidgetShow    []string // time, bars, sub, schedule, timeline
 
 	GameMode     bool
 	GameTurbo    bool
 	GameThermal  bool
 	GamePriority bool
+	GameTouchpad bool
 	GameThrottle bool
 	Throttle     []string
 	Games        []string
@@ -98,6 +105,10 @@ func DefaultConfig() Config {
 		StrictCharger: false,
 		ECores:        true,
 		BTOff:         true,
+		BTKeepAudio:   true,
+		BgHold:        true,
+		Keep:          []string{"brave", "chrome", "msedge", "firefox", "opera", "vivaldi", "telegram", "vlc"},
+		Stretch:       true,
 		PauseServices: true,
 		Services: []string{"dsaservice", "dsaupdateservice", "systemusagereportsvc", "esrv_svc",
 			"inteltelemetryagent", "intelcollectorservice", "presentmonsharedservice", "wsearch", "sysmain"},
@@ -110,11 +121,14 @@ func DefaultConfig() Config {
 		Widget:        "auto",
 		WidgetCorner:  "tr",
 		WidgetOpacity: 85,
+		WidgetScale:   100,
+		WidgetShow:    []string{"time", "bars", "sub", "schedule", "timeline"},
 
 		GameMode:     true,
 		GameTurbo:    true,
 		GameThermal:  true,
 		GamePriority: true,
+		GameTouchpad: true,
 		GameThrottle: true,
 		Throttle:     []string{"brave", "chrome", "msedge", "firefox", "telegram", "onedrive"},
 		Games:        nil,
@@ -236,6 +250,14 @@ func ParseConfig(text string) Config {
 			c.ECores = parseBool(val, c.ECores)
 		case "bt_off":
 			c.BTOff = parseBool(val, c.BTOff)
+		case "bg_hold":
+			c.BgHold = parseBool(val, c.BgHold)
+		case "keep":
+			c.Keep = parseList(val)
+		case "bt_keep_audio":
+			c.BTKeepAudio = parseBool(val, c.BTKeepAudio)
+		case "stretch":
+			c.Stretch = parseBool(val, c.Stretch)
 		case "pause_services":
 			c.PauseServices = parseBool(val, c.PauseServices)
 		case "services":
@@ -262,6 +284,12 @@ func ParseConfig(text string) Config {
 			if n, err := strconv.Atoi(val); err == nil {
 				c.WidgetOpacity = clamp(n, 30, 100)
 			}
+		case "widget_scale":
+			if n, err := strconv.Atoi(val); err == nil {
+				c.WidgetScale = clamp(n, 70, 160)
+			}
+		case "widget_show":
+			c.WidgetShow = parseList(val)
 		case "schedule":
 			c.Schedule = parseBool(val, c.Schedule)
 		case "region":
@@ -294,6 +322,8 @@ func ParseConfig(text string) Config {
 			c.GameThermal = parseBool(val, c.GameThermal)
 		case "game_priority":
 			c.GamePriority = parseBool(val, c.GamePriority)
+		case "game_touchpad":
+			c.GameTouchpad = parseBool(val, c.GameTouchpad)
 		case "game_throttle":
 			c.GameThrottle = parseBool(val, c.GameThrottle)
 		case "build_mode":
@@ -417,6 +447,14 @@ func (c Config) Serialize() string {
 	w("ecores = %s", b2s(c.ECores))
 	w("# Выключать Bluetooth (Wi-Fi остаётся включённым).")
 	w("bt_off = %s", b2s(c.BTOff))
+	w("# Приглушать программы, которые грузят процессор в фоне (низкий приоритет и режим эффективности).")
+	w("bg_hold = %s", b2s(c.BgHold))
+	w("# Их не трогать никогда: браузеры, мессенджеры и всё, в чём работаешь без света.")
+	w("keep = %s", strings.Join(c.Keep, ", "))
+	w("# Не выключать Bluetooth, пока подключены наушники.")
+	w("bt_keep_audio = %s", b2s(c.BTKeepAudio))
+	w("# Если по графику заряда не хватит до света, предупредить и снизить яркость до 30%%.")
+	w("stretch = %s", b2s(c.Stretch))
 	w("# Останавливать фоновые службы на время режима. Нужны права администратора.")
 	w("# В списках части имён служб, через запятую. После режима службы запускаются снова.")
 	w("pause_services = %s", b2s(c.PauseServices))
@@ -435,8 +473,12 @@ func (c Config) Serialize() string {
 	w("widget = %s", c.Widget)
 	w("# Угол экрана: tl, tr, bl, br (верх/низ, лево/право).")
 	w("widget_corner = %s", c.WidgetCorner)
-	w("# Непрозрачность в процентах, от 30 до 100.")
+	w("# Непрозрачность фона в процентах, от 30 до 100. Текст всегда остаётся чётким.")
 	w("widget_opacity = %d", c.WidgetOpacity)
+	w("# Размер в процентах, от 70 до 160.")
+	w("widget_scale = %d", c.WidgetScale)
+	w("# Что показывать: time (сколько осталось), bars (полоски), sub (расход), schedule (график), timeline (полоса на 12 часов).")
+	w("widget_show = %s", strings.Join(c.WidgetShow, ", "))
 	w("")
 	w("# ---------- Игровой режим ----------")
 	w("# Включаться самому, когда на экране игра и ноутбук на нормальной зарядке.")
@@ -447,6 +489,8 @@ func (c Config) Serialize() string {
 	w("game_thermal = %s", b2s(c.GameThermal))
 	w("# Поднимать приоритет игры.")
 	w("game_priority = %s", b2s(c.GamePriority))
+	w("# Выключать тачпад на время игры, если подключена мышка. Без мышки он работает.")
+	w("game_touchpad = %s", b2s(c.GameTouchpad))
 	w("# Придерживать фоновые программы из списка throttle, пока идёт игра или фильм.")
 	w("game_throttle = %s", b2s(c.GameThrottle))
 	w("throttle = %s", j(c.Throttle))

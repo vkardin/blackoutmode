@@ -85,6 +85,7 @@ const (
 // schedStatus is what the schedule says about one group at one moment.
 type schedStatus struct {
 	Known    bool      // the schedule has today's day for this group
+	Missing  string    // the group the user chose, when the region has no such group
 	Usable   bool      // fresh data, no emergency outages: safe to act on
 	State    string    // powerOn, powerOff or powerMaybe
 	ChangeAt time.Time // next change of the state, zero when not known
@@ -92,9 +93,19 @@ type schedStatus struct {
 	NextOff  time.Time // start of the next sure outage, zero when none is known
 }
 
-// ScheduleStatus reads the state of a group at the given moment from today's
-// and, when published, tomorrow's schedule.
-func ScheduleStatus(r schedRegion, group string, now time.Time) schedStatus {
+// HasGroup reports whether the group is in any published day of the region.
+func (r schedRegion) HasGroup(group string) bool {
+	for _, d := range r.Days {
+		if _, ok := d.Groups[group]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// minuteLine is the state of a group for every minute from today's
+// midnight on, today and, when published, tomorrow.
+func minuteLine(r schedRegion, group string, now time.Time) ([]string, time.Time) {
 	now = now.In(kyiv())
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	var line []string
@@ -126,6 +137,45 @@ func ScheduleStatus(r schedRegion, group string, now time.Time) schedStatus {
 		}
 		line = append(line, states...)
 	}
+	return line, midnight
+}
+
+// aheadSeg is one stretch of the widget timeline, From and To from 0 to 1.
+type aheadSeg struct {
+	From, To float64
+	State    string // powerOn, powerOff, powerMaybe or "" when not published
+}
+
+// ScheduleAhead lays out the next hours of a group from now on.
+func ScheduleAhead(r schedRegion, group string, now time.Time, hours int) []aheadSeg {
+	line, midnight := minuteLine(r, group, now)
+	if len(line) == 0 || hours <= 0 {
+		return nil
+	}
+	start := int(now.In(kyiv()).Sub(midnight).Minutes())
+	n := hours * 60
+	at := func(i int) string {
+		if m := start + i; m >= 0 && m < len(line) {
+			return line[m]
+		}
+		return ""
+	}
+	var out []aheadSeg
+	from := 0
+	for i := 1; i <= n; i++ {
+		if i == n || at(i) != at(from) {
+			out = append(out, aheadSeg{float64(from) / float64(n), float64(i) / float64(n), at(from)})
+			from = i
+		}
+	}
+	return out
+}
+
+// ScheduleStatus reads the state of a group at the given moment from today's
+// and, when published, tomorrow's schedule.
+func ScheduleStatus(r schedRegion, group string, now time.Time) schedStatus {
+	now = now.In(kyiv())
+	line, midnight := minuteLine(r, group, now)
 	var st schedStatus
 	if len(line) == 0 {
 		return st
@@ -149,6 +199,9 @@ func ScheduleStatus(r schedRegion, group string, now time.Time) schedStatus {
 
 // ScheduleLine is the short text for the widget and the menu.
 func ScheduleLine(st schedStatus) string {
+	if st.Missing != "" {
+		return "очереди " + st.Missing + " нет в графике, выбери другую"
+	}
 	if !st.Known {
 		return ""
 	}

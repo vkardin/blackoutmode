@@ -19,19 +19,22 @@ A small Windows tray app I wrote to keep my laptop alive through power outages. 
 
 1. Download `BlackoutMode-x.y.z.exe` from [Releases](../../releases/latest) and put it anywhere.
 2. Run it. A lightning icon appears in the tray, and the window asks three things on the first run: what power bank you have and where you live, for the outage schedule.
-3. Left click opens the small panel, right click a short menu. All settings are in the window.
+3. A click on the icon, left or right, opens the quick panel at once: charge, schedule, mode, profile, power bank, update and settings. Shift + right click gives the classic menu.
 
 Windows 10 or 11. Administrator rights are optional: without them pausing services, the cooling profile and part of the clean-up are skipped. New versions are picked up by the program itself: it tells you, you press **Update**.
 
 ## What it does
 
-- **No-power mode.** Turns on by itself when the charger is gone: turbo boost off, efficient cores first, lower screen refresh rate and brightness, Bluetooth off, background services and VPN clients paused. On my laptop this takes the draw from 30–60 W down to 12–17 W
+- **No-power mode.** Turns on by itself when the charger is gone: turbo boost off, efficient cores first, lower screen refresh rate and brightness, Bluetooth off, background services and VPN clients paused. Programs that load the processor in the background are held back, browsers and Telegram are left alone. On my laptop this takes the draw from 30–60 W down to 12–17 W
 - **How long it lasts.** The draw is measured on battery and remembered separately for work, films and games, so the time left is honest on a power bank too, where it cannot be measured
 - **Power bank.** Counts how much is left in it. Click its percent and type what the bank shows: the estimate is corrected, and the program learns how much the bank really gives
-- **Outage schedule.** For Ukraine it reads the open data of [Koly Ye](https://vkardin.github.io/koly/): warns before an outage, tops the battery up beforehand and switches back when power returns
-- **Profiles.** Game (full power on the charger), game without power (built-in graphics so the discrete card sleeps), film, build, call, quiet. A program opens, its profile turns on. You can also pick one by hand
+- **Outage schedule.** For Ukraine it reads the open data of [Koly Ye](https://vkardin.github.io/koly/): warns before an outage, tops the battery up beforehand and switches back when power returns: step by step, after a pause, so the video card drivers have time to wake up
+- **Will it last until power is back.** Compares what the battery and the power bank have left with when the schedule brings the power back. If it falls short, it warns early and dims the screen
+- **Headphones.** Without power Bluetooth goes off, but not while headphones are connected. Their charge shows in the panel
+- **Profiles.** Game (full power on the charger), game without power (built-in graphics so the video card sleeps), film, quiet, and build and call for special cases. A program opens and its profile turns on. Can be picked by hand too. In games the touchpad goes quiet while a mouse is connected
+- **Messages to the phone.** Through your own Telegram bot: power lost and back, outage soon, power bank running low, may not last until power is back
 - **What the saving gives.** One button compares three minutes without saving and three with it and shows the difference in watts on your laptop
-- **On-screen widget.** Charge, time left and two thin bars, battery and power bank, in a corner of the screen while the power is out
+- **On-screen widget.** Charge, time left, battery and power bank bars, when the power goes off or comes back with a countdown, and the next 12 hours of the schedule as a strip. The text stays sharp even on a fully see-through background. Size and lines are adjustable
 - **Clean-up.** Temporary files, browser and Windows update caches, old items in the recycle bin. Once a week, only on the charger and when the laptop is idle
 - **Health.** Battery wear, temperature, disks, and a warning when something new adds itself to autostart
 - **Statistics.** A chart of the last run on battery, draw per mode and the history of outages
@@ -93,15 +96,15 @@ The window is drawn by the WebView2 component that ships with Windows 11 (and wi
 [**vkardin / tools — all projects ↗**](https://vkardin.github.io/)
 ## More tools by vkardin
 
-| Project | Description |
+| Project | Projects |
 | --- | --- |
 | **[Video Glow](https://vkardin.github.io/video-glow/)** | Ambient light around web videos. Soft glow, LED strips and room colour. [GitHub](https://github.com/vkardin/video-glow) |
 | **[Leveler](https://vkardin.github.io/leveler/)** | Even loudness for any video: louder dialogue, softer explosions, volume boost and speed. [GitHub](https://github.com/vkardin/leveler) |
-| **[Snapt](https://vkardin.github.io/snapt/)** | Capture, annotate and export. A Windows, macOS and Linux app, plus a browser extension. [GitHub](https://github.com/vkardin/snapt) |
 | **[Video Drift](https://vkardin.github.io/video-drift/)** | Floating video with subtitles, saved playback positions and timestamped notes. [GitHub](https://github.com/vkardin/video-drift) |
-| **[Коли Є](https://vkardin.github.io/koly/)** | Power outage schedules for every region of Ukraine: status now, a countdown, today and tomorrow. Android app and Windows widget. [GitHub](https://github.com/vkardin/koly) |
-| **[Tukk](https://vkardin.github.io/tukk/)** | Phone gestures for everyday actions: shake for the flashlight, flip for silence. Android. [GitHub](https://github.com/vkardin/tukk) |
+| **[Snapt](https://vkardin.github.io/snapt/)** | Capture, annotate and export. A Windows, macOS and Linux app, plus a browser extension. [GitHub](https://github.com/vkardin/snapt) |
 | **[UNI](https://vkardin.github.io/uni-homebot/)** | Your home server in Telegram: apps, monitoring, notifications and a Mini App. [GitHub](https://github.com/vkardin/uni-homebot) |
+| **[Коли Є](https://vkardin.github.io/koly/)** | Power outage schedules for every region of Ukraine: status now, a countdown, today and tomorrow. Android app and Windows widget. [GitHub](https://github.com/vkardin/koly) |
+| **[Tukk](https://vkardin.github.io/tukk/)** | Phone gestures for everyday actions: shake for the flashlight, flip for silence. Android, in development. [GitHub](https://github.com/vkardin/tukk) |
 
 [github.com/vkardin](https://github.com/vkardin) · Independent tools · open source
 <!-- project-family:end -->

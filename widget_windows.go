@@ -5,8 +5,8 @@ package main
 import (
 	"fmt"
 	"math"
-	"strings"
 	"syscall"
+	"time"
 	"unicode/utf16"
 	"unsafe"
 )
@@ -26,6 +26,9 @@ var (
 	pTextOut         = gdi32.NewProc("TextOutW")
 	pTextExtent      = gdi32.NewProc("GetTextExtentPoint32W")
 	pGdiFlush        = gdi32.NewProc("GdiFlush")
+	pSetTextAlign    = gdi32.NewProc("SetTextAlign")
+	_                = math.Pi
+	pGetTextMetrics  = gdi32.NewProc("GetTextMetricsW")
 )
 
 const widgetClass = appName + "Widget"
@@ -106,17 +109,15 @@ func (a *app) updateWidget() {
 		}
 		return
 	}
-	l1, l2 := WidgetLines(a.widgetInput())
-	if sl := ScheduleLine(a.schedStatus()); sl != "" {
-		l2 += "\n" + sl
-	}
+	now := time.Now()
+	v := WidgetView(a.widgetInput(), a.schedStatus(), a.schedAhead(widgetAheadHours), now)
 	bars := a.widgetBars()
-	key := l1 + "\n" + l2 + "\n" + a.cfg.WidgetCorner + string(rune('0'+a.cfg.WidgetOpacity/10))
-	for _, b := range bars {
-		key += fmt.Sprintf("|%.2f%v", b.Frac, b.Color)
+	key := fmt.Sprintf("%v|%v|%s%d|%d%v", v, bars, a.cfg.WidgetCorner, a.cfg.WidgetOpacity, a.cfg.WidgetScale, a.cfg.WidgetShow)
+	if len(v.Ahead) > 0 {
+		key += now.Format("15:04") // the timeline moves every minute
 	}
 	if key != a.widgetKey {
-		if a.drawWidget(l1, l2, bars) {
+		if a.drawWidget(v, bars) {
 			if a.widgetKey == "" {
 				pShowWindow.Call(a.widget, 4) // show without taking focus
 			}
@@ -151,80 +152,161 @@ func textOut(dc uintptr, x, y int, s string) {
 	pTextOut.Call(dc, uintptr(x), uintptr(y), uintptr(unsafe.Pointer(&u[0])), uintptr(len(u)))
 }
 
-func (a *app) drawWidget(l1, l2 string, bars []widgetBar) bool {
-	dpi := uintptr(96)
-	if pGetDpiForSystem.Find() == nil {
-		if d, _, _ := pGetDpiForSystem.Call(); d >= 96 && d <= 480 {
-			dpi = d
-		}
+// wFont is one font of the widget with its ascent and descent, in pixels.
+type wFont struct {
+	h         uintptr
+	asc, desc int
+}
+
+func newWFont(dc uintptr, px, weight int) wFont {
+	f := wFont{h: makeFont(px, weight)}
+	var tm [64]byte // TEXTMETRICW starts with tmHeight, tmAscent, tmDescent
+	old, _, _ := pSelectObject.Call(dc, f.h)
+	if r, _, _ := pGetTextMetrics.Call(dc, uintptr(unsafe.Pointer(&tm[0]))); r != 0 {
+		f.asc = int(*(*int32)(unsafe.Pointer(&tm[4])))
+		f.desc = int(*(*int32)(unsafe.Pointer(&tm[8])))
+	} else {
+		f.asc, f.desc = px, px/4
 	}
-	sc := func(v float64) int { return int(v*float64(dpi)/96 + 0.5) }
+	pSelectObject.Call(dc, old)
+	return f
+}
+
+// wItem is one piece of text placed on the baseline.
+type wItem struct {
+	f     *wFont
+	s     string
+	x, y  int // y is the baseline
+	right bool
+	mid   bool
+	color [3]byte
+}
+
+var (
+	wWhite = [3]byte{0xff, 0xff, 0xff}
+	wSoft  = [3]byte{0xe2, 0xe2, 0xe2}
+	wGrey  = [3]byte{0xbc, 0xbc, 0xbc}
+	wTick  = [3]byte{0xa6, 0xa6, 0xa6}
+)
+
+func (a *app) drawWidget(v widgetView, bars []widgetBar) bool {
+	dpi := systemDPI()
+	k := float64(clamp(a.cfg.WidgetScale, 70, 160)) / 100
+	sc := func(f float64) int { return int(f*k*float64(dpi)/96 + 0.5) }
+	show := func(part string) bool { return inList(a.cfg.WidgetShow, part) }
+	if !show("time") {
+		v.Right = ""
+	}
+	if !show("bars") {
+		bars = nil
+	}
+	if !show("sub") {
+		v.Sub = ""
+	}
+	if !show("schedule") {
+		v.Sched, v.SchedRight, v.Ahead = "", "", nil
+	}
+	if !show("timeline") {
+		v.Ahead = nil
+	}
 
 	dc, _, _ := pCreateCompatDC.Call(0)
 	if dc == 0 {
 		return false
 	}
 	defer pDeleteDC.Call(dc)
-	f1, f2 := makeFont(sc(19), 600), makeFont(sc(12.5), 400)
-	defer pDeleteObject.Call(f1)
-	defer pDeleteObject.Call(f2)
+	fBig, fRight := newWFont(dc, sc(30), 600), newWFont(dc, sc(16), 600)
+	fSub, fSched, fTick := newWFont(dc, sc(12.5), 400), newWFont(dc, sc(13.5), 600), newWFont(dc, sc(11), 400)
+	for _, f := range []wFont{fBig, fRight, fSub, fSched, fTick} {
+		defer pDeleteObject.Call(f.h)
+	}
+	old, _, _ := pSelectObject.Call(dc, fBig.h)
+	defer pSelectObject.Call(dc, old)
+	width := func(f *wFont, s string) int {
+		pSelectObject.Call(dc, f.h)
+		w, _ := textSize(dc, s)
+		return w
+	}
 
-	old, _, _ := pSelectObject.Call(dc, f1)
-	w1, h1 := textSize(dc, l1)
-	pSelectObject.Call(dc, f2)
-	small := strings.Split(l2, "\n")
-	padX, padY := sc(13), sc(8)
-	w, h, h2 := w1, h1, 0
-	for _, line := range small {
-		lw, lh := textSize(dc, line)
-		if lw > w {
-			w = lw
+	padX, padY := sc(15), sc(10)
+	dot := sc(8) // the status dot before the schedule line, with its gap
+	inner := sc(226)
+	if w := width(&fBig, v.Big) + sc(14) + width(&fRight, v.Right); w > inner {
+		inner = w
+	}
+	if w := width(&fSub, v.Sub); w > inner {
+		inner = w
+	}
+	if v.Sched != "" {
+		if w := dot + sc(6) + width(&fSched, v.Sched) + sc(12) + width(&fSub, v.SchedRight); w > inner {
+			inner = w
 		}
-		if lh > h2 {
-			h2 = lh
+	}
+	w := inner + 2*padX
+
+	// the layout, top to bottom
+	var items []wItem
+	var shapes []wShape
+	y := padY + fBig.asc
+	items = append(items, wItem{f: &fBig, s: v.Big, x: padX, y: y, color: wWhite})
+	if v.Right != "" {
+		items = append(items, wItem{f: &fRight, s: v.Right, x: w - padX, y: y, right: true, color: wSoft})
+	}
+	y += sc(9)
+	barH, barGap := float64(sc(5)), float64(sc(4))
+	for i, b := range bars {
+		y0 := float64(y) + float64(i)*(barH+barGap)
+		x0, x1 := float64(padX), float64(w-padX)
+		shapes = append(shapes, wShape{X0: x0, Y0: y0, X1: x1, Y1: y0 + barH, Color: wWhite, A: 0.18})
+		if f := math.Max(0, math.Min(1, b.Frac)); f > 0 {
+			shapes = append(shapes, wShape{X0: x0, Y0: y0, X1: x0 + (x1-x0)*f, Y1: y0 + barH, Color: b.Color, A: 1})
 		}
 	}
-	if l2 != "" {
-		h += h2 * len(small)
-	}
-	if w < sc(150) && len(bars) > 0 {
-		w = sc(150) // room for the bars to say something
-	}
-	barH, barGap, barTop := sc(3), sc(4), sc(8)
-	textH := h
-	w += 2 * padX
-	h += 2 * padY
 	if len(bars) > 0 {
-		h += barTop + len(bars)*barH + (len(bars)-1)*barGap
+		y += int(float64(len(bars))*(barH+barGap) - barGap)
 	}
-	if w <= 0 || h <= 0 || w > 4000 || h > 1000 {
-		pSelectObject.Call(dc, old)
+	if v.Sub != "" {
+		y += sc(7) + fSub.asc
+		items = append(items, wItem{f: &fSub, s: v.Sub, x: padX, y: y, color: wGrey})
+		y += fSub.desc
+	}
+	if v.Sched != "" {
+		y += sc(11) + fSched.asc
+		d := float64(dot)
+		cy := float64(y) - float64(fSched.asc)*0.36
+		shapes = append(shapes, wShape{X0: float64(padX), Y0: cy - d/2, X1: float64(padX) + d, Y1: cy + d/2, Color: v.SchedColor, A: 1, Circle: true})
+		items = append(items, wItem{f: &fSched, s: v.Sched, x: padX + dot + sc(6), y: y, color: wSoft})
+		if v.SchedRight != "" {
+			items = append(items, wItem{f: &fSub, s: v.SchedRight, x: w - padX, y: y, right: true, color: wGrey})
+		}
+		y += fSched.desc
+		if len(v.Ahead) > 0 {
+			y += sc(7)
+			x0, x1 := float64(padX), float64(w-padX)
+			y0, y1 := float64(y), float64(y+sc(7))
+			for _, sg := range v.Ahead {
+				c, alpha := wWhite, 0.10 // not published yet
+				switch sg.State {
+				case powerOn:
+					c, alpha = colorOK, 0.55
+				case powerOff:
+					c, alpha = colorOut, 1
+				case powerMaybe:
+					c, alpha = colorMay, 0.9
+				}
+				shapes = append(shapes, wShape{X0: x0, Y0: y0, X1: x1, Y1: y1, ClipX0: x0 + (x1-x0)*sg.From, ClipX1: x0 + (x1-x0)*sg.To, Color: c, A: alpha})
+			}
+			y += sc(7) + sc(5) + fTick.asc
+			items = append(items, wItem{f: &fTick, s: v.Ticks[0], x: padX, y: y, color: wTick},
+				wItem{f: &fTick, s: v.Ticks[1], x: w / 2, y: y, mid: true, color: wTick},
+				wItem{f: &fTick, s: v.Ticks[2], x: w - padX, y: y, right: true, color: wTick})
+			y += fTick.desc
+		}
+	}
+	h := y + padY + sc(2)
+	if w <= 0 || h <= 0 || w > 4000 || h > 1500 {
 		return false
 	}
-
-	bi := bitmapInfoHeader{Width: int32(w), Height: -int32(h), Planes: 1, BitCount: 32}
-	bi.Size = uint32(unsafe.Sizeof(bi))
-	var bits unsafe.Pointer
-	dib, _, _ := pCreateDIBSection.Call(0, uintptr(unsafe.Pointer(&bi)), 0, uintptr(unsafe.Pointer(&bits)), 0, 0)
-	if dib == 0 || bits == nil {
-		pSelectObject.Call(dc, old)
-		return false
-	}
-	defer pDeleteObject.Call(dib)
-	oldBmp, _, _ := pSelectObject.Call(dc, dib)
-
-	pSetBkMode.Call(dc, 1)
-	pSetTextColor.Call(dc, 0x00FFFFFF)
-	pSelectObject.Call(dc, f1)
-	textOut(dc, padX, padY, l1)
-	pSetTextColor.Call(dc, 0x00B4B4B4)
-	pSelectObject.Call(dc, f2)
-	for i, line := range small {
-		textOut(dc, padX, padY+h1+i*h2, line)
-	}
-	pGdiFlush.Call()
-	ComposeWidget(unsafe.Slice((*byte)(bits), w*h*4), w, h, float64(sc(10)),
-		widgetBars{List: bars, X: padX, Y: padY + textH + barTop, W: w - 2*padX, H: barH, Gap: barGap})
 
 	var wa rect
 	pSysParamsInfo.Call(0x0030, 0, uintptr(unsafe.Pointer(&wa)), 0)
@@ -241,16 +323,7 @@ func (a *app) drawWidget(l1, l2 string, bars []widgetBar) bool {
 	if a.cfg.WidgetCorner == "bl" || a.cfg.WidgetCorner == "br" {
 		pos.Y = wa.Bottom - mg - int32(h)
 	}
-	size := point{int32(w), int32(h)}
-	var src point
-	blend := [4]byte{0, 0, byte(clamp(a.cfg.WidgetOpacity, 30, 100) * 255 / 100), 1}
-	r, _, err := pUpdateLayered.Call(a.widget, 0, uintptr(unsafe.Pointer(&pos)), uintptr(unsafe.Pointer(&size)),
-		dc, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 2)
-	pSelectObject.Call(dc, oldBmp)
-	pSelectObject.Call(dc, old)
-	if r == 0 && !a.widgetErr {
-		a.widgetErr = true
-		a.log("widget: UpdateLayeredWindow failed: %v", err)
-	}
-	return r != 0
+	return paintLayered(a.widget, dc, w, h, items, width, widgetScene{
+		Radius: float64(sc(12)), BgA: WidgetBgAlpha(a.cfg.WidgetOpacity), Halo: float64(sc(2.5)),
+		Shapes: shapes}, pos, 255, a)
 }

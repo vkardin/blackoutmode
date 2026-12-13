@@ -185,25 +185,50 @@ func TestParsers(t *testing.T) {
 	}
 }
 
-func TestWidgetLines(t *testing.T) {
+func TestWidgetView(t *testing.T) {
+	now := time.Date(2026, 11, 28, 14, 0, 0, 0, kyiv())
 	cases := []struct {
-		in     widgetInput
-		l1, l2 string
+		in               widgetInput
+		big, right, sub string
 	}{
-		{widgetInput{}, "Батарея не найдена", ""},
-		{widgetInput{BatOK: true, Percent: 78, AvgW: 10, RemainWh: 50}, "78% · 5 ч 00 мин", "10.0 Вт · от батареи"},
-		{widgetInput{BatOK: true, Percent: 78, AvgW: 25, EtaW: 10, RemainWh: 50}, "78% · 5 ч 00 мин", "25.0 Вт · от батареи"},
-		{widgetInput{BatOK: true, Percent: 78, LastW: 20, RemainWh: 50}, "78% · ≈2 ч 30 мин", "от батареи · замеряю расход"},
-		{widgetInput{BatOK: true, Percent: 78}, "78%", "от батареи · замеряю расход"},
-		{widgetInput{BatOK: true, Percent: 60, OnAC: true, Charging: true, RateW: 45}, "60% · зарядка", "+45 Вт в батарею"},
-		{widgetInput{BatOK: true, Percent: 80, OnAC: true}, "80%", "внешнее питание"},
-		{widgetInput{BatOK: true, Percent: 80, OnAC: true, Blackout: true, LastW: 10, RemainWh: 52, BankWh: 100},
-			"80% · ≈5 ч 12 мин", "павербанк ≈10 ч 00 мин"},
+		{widgetInput{}, "—", "", "батарея не найдена"},
+		{widgetInput{BatOK: true, Percent: 78, AvgW: 10, RemainWh: 50}, "78%", "5 ч 00 мин", "от батареи · 10.0 Вт"},
+		{widgetInput{BatOK: true, Percent: 78, AvgW: 25, EtaW: 10, RemainWh: 50}, "78%", "5 ч 00 мин", "от батареи · 25.0 Вт"},
+		{widgetInput{BatOK: true, Percent: 78, LastW: 20, RemainWh: 50}, "78%", "≈2 ч 30 мин", "от батареи · замеряю расход"},
+		{widgetInput{BatOK: true, Percent: 78}, "78%", "", "от батареи · замеряю расход"},
+		{widgetInput{BatOK: true, Percent: 60, OnAC: true, Charging: true, RateW: 45}, "60%", "зарядка", "+45 Вт в батарею"},
+		{widgetInput{BatOK: true, Percent: 80, OnAC: true}, "80%", "от сети", ""},
+		{widgetInput{BatOK: true, Percent: 80, OnAC: true, Blackout: true, LastW: 10, RemainWh: 50, BankWh: 100},
+			"80%", "≈15 ч 00 мин", "павербанк ≈10 ч 00 мин · батарея ≈5 ч 00 мин"},
 	}
 	for _, c := range cases {
-		if l1, l2 := WidgetLines(c.in); l1 != c.l1 || l2 != c.l2 {
-			t.Errorf("WidgetLines(%+v) = %q / %q", c.in, l1, l2)
+		v := WidgetView(c.in, schedStatus{}, nil, now)
+		if v.Big != c.big || v.Right != c.right || v.Sub != c.sub || v.Sched != "" {
+			t.Errorf("WidgetView(%+v) = %q / %q / %q", c.in, v.Big, v.Right, v.Sub)
 		}
+	}
+	in := widgetInput{BatOK: true, Percent: 90, OnAC: true}
+	off := schedStatus{Known: true, Usable: true, State: powerOff, ChangeAt: now.Add(100 * time.Minute)}
+	if v := WidgetView(in, off, nil, now); v.Sched != "свет дадут ≈15:40" || v.SchedRight != "1 ч 40 мин" || v.SchedColor != colorLow {
+		t.Errorf("off: %+v", v)
+	}
+	soon := schedStatus{Known: true, Usable: true, State: powerOn, NextOff: now.Add(45 * time.Minute), ChangeAt: now.Add(45 * time.Minute)}
+	if v := WidgetView(in, soon, nil, now); v.Sched != "отключение ≈14:45" || v.SchedRight != "через 45 мин" || v.SchedColor != colorBank {
+		t.Errorf("soon: %+v", v)
+	}
+	soon.Usable = false
+	if v := WidgetView(in, soon, nil, now); v.SchedRight != "график устарел" {
+		t.Errorf("stale: %+v", v)
+	}
+	if v := WidgetView(in, schedStatus{Missing: "2.2"}, nil, now); v.Sched != "очереди 2.2 нет в графике" {
+		t.Errorf("missing: %+v", v)
+	}
+	ahead := []aheadSeg{{0, 1, powerOn}}
+	if v := WidgetView(in, soon, ahead, now); len(v.Ahead) != 1 || v.Ticks != [3]string{"сейчас", "20:00", "02:00"} {
+		t.Errorf("ticks: %+v", v.Ticks)
+	}
+	if FmtLeft(2*time.Hour) != "2 ч" || FmtLeft(30*time.Second) != "1 мин" {
+		t.Error("FmtLeft")
 	}
 }
 
@@ -247,6 +272,17 @@ func TestSchedule(t *testing.T) {
 	}
 	if st := ScheduleStatus(r, "9.9", at("13:00")); st.Known || ScheduleLine(st) != "" {
 		t.Fatalf("unknown group: %+v", st)
+	}
+	if !r.HasGroup("2.1") || r.HasGroup("9.9") {
+		t.Fatal("HasGroup")
+	}
+	ahead := ScheduleAhead(r, "2.1", at("13:00"), 12)
+	if len(ahead) != 4 || ahead[0].State != powerOn || ahead[1].State != powerOff || ahead[1].From != 2.0/12 ||
+		ahead[1].To != 6.0/12 || ahead[2].State != powerOn || ahead[3].State != "" || ahead[3].To != 1 {
+		t.Fatalf("ScheduleAhead: %+v", ahead)
+	}
+	if ScheduleLine(schedStatus{Missing: "2.2"}) == "" {
+		t.Fatal("missing group line")
 	}
 	late, _ := time.ParseInLocation("2006-01-02 15:04", "2026-11-11 13:00", kyiv())
 	if st := ScheduleStatus(r, "2.1", late); st.Known {
@@ -301,17 +337,8 @@ func TestLiteGame(t *testing.T) {
 
 type stubBackend struct{}
 
-// stubLang lets the preview be opened in another language: BM_LANG=uk.
-func stubLang() string {
-	if l := os.Getenv("BM_LANG"); l != "" {
-		return l
-	}
-	return "ru"
-}
-
 func (stubBackend) Section(name string) (any, bool) {
 	c := DefaultConfig()
-	c.Lang = stubLang()
 	c.PowerbankWh = 150
 	switch name {
 	case "state":
@@ -321,7 +348,7 @@ func (stubBackend) Section(name string) (any, bool) {
 			"gpu": "asleep", "gpuUsers": []string{}, "since": "16:52",
 			"sched":  map[string]any{"known": true, "usable": true, "state": "off", "changeAt": "19:00", "nextOff": "", "region": "dnipropetrovsk", "group": "2.1"},
 			"caps":   map[string]any{"ready": true, "vendor": "LENOVO", "model": "82SA", "fan": true, "limit": true, "nvidia": true, "battery": true, "hz": true},
-			"update": os.Getenv("BM_UPD"), "lang": stubLang(), "setupDone": os.Getenv("BM_SETUP") == "", "autostart": true, "limitOn": true}, true
+			"update": os.Getenv("BM_UPD"), "lang": "ru", "setupDone": os.Getenv("BM_SETUP") == "", "autostart": true, "limitOn": true}, true
 	case "config":
 		return ConfigMap(c), true
 	case "schedule":
@@ -502,16 +529,17 @@ func TestBankFix(t *testing.T) {
 	if c.MarkPct != 70 || c.ModelWh != 3 || c.Factor != 1.5 {
 		t.Fatalf("small: %+v", c)
 	}
-	// next learn is averaged with the old factor: 10% = 15 W*h over 15 W*h -> 1.0, avg 1.25
+	// next learn is weighed with the old factor by the energy behind each:
+	// 10% = 15 W*h over 15 W*h -> 1.0, (1.5*30 + 1.0*15) / 45
 	c.ModelWh = 15
 	_, c = BankFix(c, 60)
-	if math.Abs(c.Factor-1.25) > 1e-9 {
+	if math.Abs(c.Factor-4.0/3) > 1e-9 || c.Weight != 45 {
 		t.Fatalf("avg: %+v", c)
 	}
 	// charged in between: no learning, new mark
 	c.ModelWh = 40
 	_, c = BankFix(c, 95)
-	if c.MarkPct != 95 || c.ModelWh != 0 || c.Factor != 1.25 {
+	if c.MarkPct != 95 || c.ModelWh != 0 || math.Abs(c.Factor-4.0/3) > 1e-9 {
 		t.Fatalf("charged: %+v", c)
 	}
 	if BankFactor(0) != 1 || BankFactor(1.3) != 1.3 {
@@ -571,46 +599,44 @@ func TestDrawsAndJournal(t *testing.T) {
 	}
 }
 
-func TestComposeWidget(t *testing.T) {
-	w, h := 180, 70
+func TestComposeScene(t *testing.T) {
+	w, h := 200, 80
 	px := make([]byte, w*h*4)
-	if raw, err := os.ReadFile(os.Getenv("BM_WIDGET_IN")); err == nil && len(raw) == w*h { // text coverage for a preview
-		for i, v := range raw {
-			px[i*4], px[i*4+1], px[i*4+2] = v, v, v
+	// a "letter": a white block of text coverage
+	for y := 20; y < 30; y++ {
+		for x := 20; x < 40; x++ {
+			px[(y*w+x)*4] = 255
 		}
 	}
-	bars := widgetBars{List: []widgetBar{{0.84, BatteryColor(84)}, {0.5, colorBank}}, X: 13, Y: 52, W: w - 26, H: 3, Gap: 4}
-	ComposeWidget(px, w, h, 10, bars)
+	sc := widgetScene{Radius: 10, BgA: WidgetBgAlpha(30), Halo: 3,
+		Shapes: []wShape{{X0: 10, Y0: 50, X1: 190, Y1: 55, Color: colorOK, A: 1},
+			{X0: 10, Y0: 60, X1: 190, Y1: 67, ClipX0: 100, ClipX1: 150, Color: colorOut, A: 1}},
+		Texts: []wText{{X0: 18, Y0: 18, X1: 42, Y1: 32, Color: [3]byte{0xbc, 0xbc, 0xbc}}}}
+	ComposeScene(px, w, h, sc)
 	at := func(x, y int) [4]byte { o := (y*w + x) * 4; return [4]byte{px[o+2], px[o+1], px[o], px[o+3]} } // R, G, B, A
-	if at(0, 0)[3] != 0 || at(w/2, 20)[3] != 204 {
-		t.Errorf("corner %v, middle %v", at(0, 0), at(w/2, 20))
+	if at(0, 0)[3] != 0 {
+		t.Errorf("corner %v", at(0, 0))
 	}
-	if c := at(30, 53); c != [4]byte{0x63, 0xd3, 0x91, 255} {
-		t.Errorf("battery bar: %v", c)
+	if c := at(30, 25); c != [4]byte{0xbc, 0xbc, 0xbc, 255} {
+		t.Errorf("text must stay opaque at any opacity: %v", c)
 	}
-	if c := at(30, 60); c != [4]byte{0xf2, 0xb8, 0x4b, 255} {
-		t.Errorf("bank bar: %v", c)
+	if bg, halo := at(100, 10)[3], at(42, 25)[3]; halo <= bg+40 {
+		t.Errorf("the shadow around the text must stand out: panel %d, shadow %d", bg, halo)
 	}
-	if c := at(150, 60); c[3] <= 204 || c[0] == 0xf2 { // the empty part of the bank bar: only the track
-		t.Errorf("bank track: %v", c)
+	if c := at(60, 52); c != [4]byte{0x63, 0xd3, 0x91, 255} {
+		t.Errorf("bar: %v", c)
+	}
+	if c := at(120, 63); c[0] != 0xf2 || c[3] != 255 {
+		t.Errorf("clipped segment: %v", c)
+	}
+	if c := at(60, 63); c[3] > 40 {
+		t.Errorf("outside the clip only the panel: %v", c)
+	}
+	if WidgetBgAlpha(100) < 0.9 || WidgetBgAlpha(10) != WidgetBgAlpha(30) {
+		t.Error("WidgetBgAlpha")
 	}
 	if BatteryColor(100) != colorOK || BatteryColor(30) != colorBank || BatteryColor(10) != colorLow {
 		t.Error("BatteryColor")
-	}
-	if out := os.Getenv("BM_WIDGET_OUT"); out != "" {
-		img := image.NewNRGBA(image.Rect(0, 0, w, h))
-		for y := 0; y < h; y++ {
-			for x := 0; x < w; x++ {
-				c := at(x, y)
-				a := float64(c[3])
-				if a > 0 { // back from premultiplied
-					img.SetNRGBA(x, y, color.NRGBA{byte(float64(c[0]) * 255 / a), byte(float64(c[1]) * 255 / a), byte(float64(c[2]) * 255 / a), c[3]})
-				}
-			}
-		}
-		f, _ := os.Create(out)
-		png.Encode(f, img)
-		f.Close()
 	}
 }
 
@@ -679,5 +705,25 @@ func TestVersionInResources(t *testing.T) {
 	log, _ := os.ReadFile("CHANGELOG.md")
 	if !strings.Contains(string(log), "\n## "+v+"\n") {
 		t.Errorf("CHANGELOG.md has no section for %s", v)
+	}
+}
+
+func TestGameTouchpadOption(t *testing.T) {
+	if !DefaultConfig().GameTouchpad {
+		t.Fatal("touchpad option should be on by default")
+	}
+	c := DefaultConfig()
+	c.GameTouchpad = false
+	if ParseConfig(c.Serialize()).GameTouchpad {
+		t.Fatal("the switched off option did not survive a round trip")
+	}
+	// an old config.ini without the line keeps the default
+	old := strings.Replace(DefaultConfig().Serialize(), "game_touchpad = 1\r\n", "", 1)
+	if !ParseConfig(old).GameTouchpad {
+		t.Fatal("a config without the option should keep the default")
+	}
+	got, ok := SetConfigKey(DefaultConfig(), "game_touchpad", "0")
+	if !ok || got.GameTouchpad {
+		t.Fatalf("the window could not switch the option: ok=%v", ok)
 	}
 }

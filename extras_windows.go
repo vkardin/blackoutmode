@@ -234,7 +234,10 @@ type radioCtl struct {
 func (a *app) syncRadios() {
 	blackout := a.st.Mode == modeBlackout
 	film := a.track != nil && a.track.Kind == modeFilm
-	a.syncRadio("Bluetooth", blackout && a.cfg.BTOff, &a.st.BTOff, &a.bt)
+	if !blackout {
+		a.audio.kept = false
+	}
+	a.syncRadio("Bluetooth", blackout && a.cfg.BTOff && !a.keepBTForAudio(), &a.st.BTOff, &a.bt)
 	a.syncRadio("WiFi", blackout && film && a.cfg.FilmWifiOff, &a.st.WifiOff, &a.wifi)
 }
 
@@ -369,13 +372,72 @@ func (a *app) watchGPU() {
 						if state == gpuUnknown {
 							a.gpu = gpuAwake
 						}
-						a.balloon("Видеокарта NVIDIA не спит",
-							"Её держат: "+strings.Join(a.gpuUserNames(), ", ")+". Это лишние 5-15 Вт. В окне программы, «Обзор», им можно назначить встроенную графику.", true)
+						a.gpuMoveHolders(keep)
 					}
 				})
 			})
 		})
 	})
+}
+
+// gpuOverlays are NVIDIA helper windows that keep the card awake for
+// nothing during an outage; the NVIDIA app starts them again on its own.
+var gpuOverlays = map[string]bool{"nvidia overlay": true, "nvidia share": true}
+
+// gpuMoveHolders puts the programs that hold the NVIDIA card on the built-in
+// graphics for the time of the outage (the choice goes back with the power)
+// and closes the NVIDIA overlay. A running program picks the new choice up
+// only after its restart, so the user is told whom to restart.
+func (a *app) gpuMoveHolders(users []smiProc) {
+	var moved, closed, left []string
+	for _, u := range users {
+		if a.track != nil && a.track.PID == u.PID {
+			left = append(left, u.Name) // the game itself
+			continue
+		}
+		if gpuOverlays[u.Name] {
+			if k, _ := killByName(u.Name); k > 0 {
+				closed = append(closed, u.Name)
+			}
+			continue
+		}
+		path := procPath(u.PID)
+		if path == "" {
+			left = append(left, u.Name)
+			continue
+		}
+		if _, done := a.st.GPUPrefs[path]; done {
+			left = append(left, u.Name)
+			continue
+		}
+		prev, _ := readGPUPref(path)
+		if strings.Contains(prev, "GpuPreference=1") {
+			left = append(left, u.Name)
+			continue
+		}
+		if !writeGPUPref(path, gpuPrefIntegrated) {
+			left = append(left, u.Name)
+			continue
+		}
+		if a.st.GPUPrefs == nil {
+			a.st.GPUPrefs = map[string]string{}
+		}
+		a.st.GPUPrefs[path] = prev
+		if !inList(moved, u.Name) {
+			moved = append(moved, u.Name)
+		}
+		a.log("built-in graphics for the outage (held the card): %s (was %q)", path, prev)
+	}
+	a.saveState()
+	a.log("video card holders: moved %v, closed %v, left %v", moved, closed, left)
+	switch {
+	case len(moved) > 0:
+		a.balloon("Видеокарта NVIDIA не спит",
+			"Её держал "+strings.Join(moved, ", ")+": это лишние 10-15 Вт. Я переключил его на встроенную графику до возвращения света, перезапусти его, когда будет удобно.", true)
+	case len(left) > 0:
+		a.balloon("Видеокарта NVIDIA не спит",
+			"Её держат: "+strings.Join(left, ", ")+". Это лишние 5-15 Вт.", true)
+	}
 }
 
 const gpuPrefKey = `Software\Microsoft\DirectX\UserGpuPreferences`

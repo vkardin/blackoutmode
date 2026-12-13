@@ -27,7 +27,7 @@ import (
 const (
 	appName  = "BlackoutMode"
 	appTitle = "Режим отключения"
-	version  = "2.3.0"
+	version  = "3.0.2"
 	wndClass = appName + "Window"
 )
 
@@ -801,6 +801,7 @@ type state struct {
 	FanSaved        bool                      `json:"fan_saved"`
 	RefreshPrev     uint32                    `json:"refresh_prev"`
 	RefreshSaved    bool                      `json:"refresh_saved"`
+	RefreshPrevs    map[string]uint32         `json:"refresh_prevs,omitempty"` // frequency to put back, by display
 	LastDrawW       float64                   `json:"last_draw_w"`
 	Services        []string                  `json:"services,omitempty"` // stopped by blackout mode
 	BTOff           bool                      `json:"bt_off"`
@@ -815,6 +816,7 @@ type state struct {
 	BankMarkPct     *float64                  `json:"bank_mark_pct,omitempty"`  // charge the user gave last time
 	BankModelWh     float64                   `json:"bank_model_wh"`            // counted since then, without the factor
 	BankFactor      float64                   `json:"bank_factor,omitempty"`    // learned from the corrections
+	BankWeight      float64                   `json:"bank_weight,omitempty"`    // W*h of corrections behind the factor
 	Draws           map[string]float64        `json:"draws,omitempty"`          // remembered draw by kind of work, W
 	LastSeen        string                    `json:"last_seen,omitempty"`      // the last time the program was surely running
 	SeenNvidia      bool                      `json:"seen_nvidia,omitempty"`    // a separate NVIDIA card has been seen on this laptop
@@ -825,8 +827,12 @@ type state struct {
 	CleanFreed      int64                     `json:"clean_freed,omitempty"`
 	Autoruns        []string                  `json:"autoruns,omitempty"`
 	SetupDone       bool                      `json:"setup_done"`
-	Games           []string                  `json:"games,omitempty"`     // full paths of the games seen so far
-	GPUPrefs        map[string]string         `json:"gpu_prefs,omitempty"` // graphics choice to put back, by game path
+	Games           []string                  `json:"games,omitempty"`          // full paths of the games seen so far
+	GPUPrefs        map[string]string         `json:"gpu_prefs,omitempty"`      // graphics choice to put back, by game path
+	TouchpadSaved   bool                      `json:"touchpad_saved,omitempty"` // the touchpad setting is changed for a game
+	TouchpadHad     bool                      `json:"touchpad_had,omitempty"`
+	TouchpadPrev    uint32                    `json:"touchpad_prev,omitempty"`
+	TouchpadLive    bool                      `json:"touchpad_live,omitempty"` // switched off through the live Windows 11 call
 }
 
 // tracked is the game or the video player the current automatic mode follows.
@@ -862,6 +868,11 @@ type app struct {
 	lastTip   string
 	lastIcon  uintptr
 	taskbarUp uint32
+	iconOff   bool         // the tray icon could not be added yet
+	acSince   time.Time    // when the charger appeared last
+	retSteps  []returnStep // settings still on their way back after an outage
+	retGen    int
+	retBusy   bool
 	closing   bool
 	elevated  bool
 
@@ -886,24 +897,30 @@ type app struct {
 
 	lastToggle time.Time
 
-	svcBusy    bool
-	bt, wifi   radioCtl
-	gpu        string
-	gpuUsers   []smiProc
-	gpuBusy    bool
-	gpuLogged  bool
-	gpuAsked   bool
-	gpuTicks   int
-	gpuAwake   int
-	gpuCalm    int // calm answers of the video card in a row
-	limitKnown bool
-	limitOn    bool
-	warned     int
-	lastTick   time.Time
-	widget     uintptr
-	sched      schedCtl
-	widgetKey  string
-	widgetErr  bool
+	svcBusy       bool
+	bt, wifi      radioCtl
+	gpu           string
+	gpuUsers      []smiProc
+	refreshFights map[string]int // times a display was lowered again in this outage
+	gpuBusy       bool
+	gpuLogged     bool
+	gpuAsked      bool
+	gpuTicks      int
+	gpuAwake      int
+	gpuCalm       int // calm answers of the video card in a row
+	limitKnown    bool
+	limitOn       bool
+	warned        int
+	lastTick      time.Time
+	widget        uintptr
+	fly           flyState
+	audio         audioCache
+	held          map[uint32]heldProc // background programs held back without power
+	heldLogged    string
+	stretched     string // the outage the user was told the charge may not last
+	sched         schedCtl
+	widgetKey     string
+	widgetErr     bool
 
 	caps        caps
 	api         *apiServer
@@ -1039,7 +1056,8 @@ func (a *app) saveState() {
 		a.log("state save failed: %v", err)
 		return
 	}
-	os.Remove(a.statePath())
+	// Rename replaces the old file in one step, so a crash never leaves the
+	// program without a state file, which holds the settings to put back.
 	if err := os.Rename(tmp, a.statePath()); err != nil {
 		a.log("state rename failed: %v", err)
 	}
@@ -1069,6 +1087,7 @@ func (a *app) desired() ([]target, string) {
 // applyPower brings the current power plan and power mode in line with the
 // active mode. It is idempotent and saves original values before changing them.
 func (a *app) applyPower() (problems int) {
+	a.finishReturn() // another mode starts: what is still on its way back comes first
 	list, wantOverlay := a.desired()
 	if list == nil {
 		return 0
@@ -1139,6 +1158,7 @@ func (a *app) applyPower() (problems int) {
 }
 
 func (a *app) restorePower() {
+	a.finishReturn()
 	for key, saved := range a.st.Schemes {
 		scheme, ok := parseGUID(key)
 		if !ok {
@@ -1200,6 +1220,7 @@ func (a *app) enable(reason string) {
 		return
 	}
 	a.log("ENABLE blackout (%s), level=%s", reason, a.cfg.Level)
+	a.finishReturn()
 	if a.track != nil && a.track.Kind != modeFilm {
 		a.leaveTrack("blackout mode")
 	}
@@ -1232,16 +1253,7 @@ func (a *app) enable(reason string) {
 		}
 	}
 
-	if a.cfg.SetRefresh && !a.st.RefreshSaved {
-		want := uint32(a.cfg.RefreshHz)
-		if dm, ok := currentDisplay(); ok && dm.Frequency > want && hasRefresh(dm, want) {
-			if setRefresh(want) {
-				a.st.RefreshPrev, a.st.RefreshSaved = dm.Frequency, true
-				a.saveState()
-			}
-			a.log("refresh rate: %d -> %d Hz, changed=%v", dm.Frequency, want, a.st.RefreshSaved)
-		}
-	}
+	a.refreshApply("on")
 	profileNote := ""
 	if a.cfg.QuietProfile {
 		if !a.elevated {
@@ -1326,15 +1338,12 @@ func (a *app) disable(reason string) {
 	if a.track != nil && a.track.Kind == modeLite {
 		a.leaveTrack("blackout mode is off")
 	}
-	a.liteGPURestore()
-	a.restorePower()
 	a.st.Mode = modeNone
 	if !a.quiet {
 		a.journal()
 	}
-	a.resumeServices()
-	a.restoreChargeLimit()
 	a.gpu, a.gpuUsers = gpuUnknown, nil
+	// The screen brightness is safe to give back at once.
 	if a.st.BrightnessSaved {
 		v := a.st.Brightness
 		a.st.BrightnessSaved = false
@@ -1343,27 +1352,47 @@ func (a *app) disable(reason string) {
 			a.post(func() { a.log("brightness restored to %d ok=%v", v, ok) })
 		})
 	}
-	if a.st.RefreshSaved {
-		ok := setRefresh(a.st.RefreshPrev)
-		a.log("refresh rate restored to %d Hz ok=%v", a.st.RefreshPrev, ok)
-		a.st.RefreshSaved = false
+	steps := a.returnSteps()
+	a.saveState()
+	a.planReturn(steps)
+	a.refresh()
+	a.balloon("Режим отключения выключен", "Обычные настройки возвращаются по очереди за минуту, чтобы не нагружать драйверы.", false)
+}
+
+// returnSteps lists what has to come back after an outage. Everything that
+// touches the power of the video card, the drivers or Lenovo comes back one
+// step at a time, after the laptop has settled.
+func (a *app) returnSteps() []returnStep {
+	steps := []returnStep{
+		{"power plan", func() {
+			a.restorePower()
+			if a.track != nil && a.track.Kind == modeFilm && a.st.Mode == modeNone {
+				a.st.Mode = modeFilm
+				a.applyPower()
+			}
+		}},
+		{"services", func() { a.resumeServices() }},
+		{"radios", func() { a.syncRadios() }},
+		{"refresh rate", func() { a.refreshRestore() }},
+		{"graphics choice", func() { a.liteGPURestore() }},
 	}
 	if a.st.FanSaved {
-		v := a.st.FanPrev
-		a.st.FanSaved = false
-		a.work(func() {
-			got, ok := lenovoSetFan(v)
-			a.post(func() { a.log("thermal profile restored to %d, now %d (readable=%v)", v, got, ok) })
-		})
+		steps = append(steps, returnStep{"lenovo profile", func() {
+			if !a.st.FanSaved {
+				return
+			}
+			v := a.st.FanPrev
+			a.st.FanSaved = false
+			a.work(func() {
+				got, ok := lenovoSetFan(v)
+				a.post(func() { a.log("thermal profile restored to %d, now %d (readable=%v)", v, got, ok) })
+			})
+		}})
 	}
-	if a.track != nil && a.track.Kind == modeFilm {
-		a.st.Mode = modeFilm
-		a.applyPower()
+	if a.st.LimitLifted {
+		steps = append(steps, returnStep{"charge limit", func() { a.restoreChargeLimit() }})
 	}
-	a.saveState()
-	a.syncRadios()
-	a.refresh()
-	a.balloon("Режим отключения выключен", "Обычные настройки питания возвращены.", false)
+	return steps
 }
 
 func (a *app) toggle() {
@@ -1453,6 +1482,7 @@ func (a *app) enterLite(pid uint32, name, exe, path string) {
 		a.log("game priority raised: %v", t.PrioSet)
 	}
 	a.throttleScan(listProcs())
+	a.touchpadApply()
 	a.st.Games = RememberGame(a.st.Games, path, maxKnownGames)
 	if a.cfg.LiteGPU {
 		a.liteGPUApply()
@@ -1528,6 +1558,7 @@ func (a *app) enterGame(pid uint32, name, exe string, info map[string]int, raw s
 		}
 	}
 	a.throttleScan(listProcs())
+	a.touchpadApply()
 
 	if cur, ok := info["fan"]; a.cfg.GameThermal && ok && (cur == 1 || cur == 2) {
 		a.st.FanPrev, a.st.FanSaved = cur, true
@@ -1593,6 +1624,9 @@ func (a *app) leaveTrack(reason string) {
 	}
 	if t.PrioSet && procAlive(procs, t.PID, t.Name) {
 		setPriority(t.PID, t.OldPrio)
+	}
+	if t.Kind == modeGame || t.Kind == modeLite {
+		a.touchpadRestore()
 	}
 	if a.st.Mode == t.Kind {
 		a.restorePower()
@@ -1714,13 +1748,13 @@ func (a *app) setBankPct(pct float64) error {
 	if pct < 0 || pct > 100 || math.IsNaN(pct) {
 		return errors.New("pct")
 	}
-	c := bankCalib{CapWh: float64(a.cfg.PowerbankWh), MarkPct: -1, ModelWh: a.st.BankModelWh, Factor: a.st.BankFactor}
+	c := bankCalib{CapWh: float64(a.cfg.PowerbankWh), MarkPct: -1, ModelWh: a.st.BankModelWh, Factor: a.st.BankFactor, Weight: a.st.BankWeight}
 	if a.st.BankMarkPct != nil {
 		c.MarkPct = *a.st.BankMarkPct
 	}
 	before := a.bankLeft()
 	left, c := BankFix(c, pct)
-	a.st.BankLeftWh, a.st.BankKnown, a.st.BankModelWh, a.st.BankFactor = left, true, c.ModelWh, c.Factor
+	a.st.BankLeftWh, a.st.BankKnown, a.st.BankModelWh, a.st.BankFactor, a.st.BankWeight = left, true, c.ModelWh, c.Factor, c.Weight
 	a.bankLow = left < c.CapWh/10
 	mark := c.MarkPct
 	a.st.BankMarkPct = &mark
@@ -1789,6 +1823,7 @@ func (a *app) tick() {
 			}
 			if full := float64(a.cfg.PowerbankWh); full > 0 && a.cfg.BankWarn && !a.bankLow && a.st.BankLeftWh < full/10 {
 				a.bankLow = true
+				a.tg(fmt.Sprintf("Павербанк почти сел, около %.0f%%. В батарее %d%%.", a.st.BankLeftWh*100/full, a.percent()))
 				a.balloon("Павербанк почти сел", fmt.Sprintf("По расчёту в нём около %.0f%%. Дальше ноутбук пойдёт от своей батареи: в ней %d%%.",
 					a.st.BankLeftWh*100/full, a.percent()), true)
 			}
@@ -1852,6 +1887,7 @@ func (a *app) tick() {
 
 	if slow {
 		a.sampleProcs()
+		a.holdBackground(listProcs())
 		if a.st.Mode != modeNone {
 			before := len(a.st.Schemes)
 			oAC, oDC := a.st.OverlayAC, a.st.OverlayDC
@@ -1882,15 +1918,27 @@ func (a *app) tick() {
 	a.scheduleTick()
 	a.powerLog()
 	a.watchGPU()
+	if a.st.Mode == modeBlackout && a.ticks%12 == 3 {
+		a.refreshApply("again")
+	}
+	a.touchpadWatch()
 	a.syncRadios()
-	if a.st.Mode != modeBlackout && len(a.st.Services) > 0 {
+	if a.st.Mode != modeBlackout && len(a.st.Services) > 0 && !a.returning() {
 		a.resumeServices()
+	}
+	if a.iconOff && a.ticks%3 == 0 {
+		a.addIcon()
 	}
 	a.refresh()
 }
 
 func (a *app) onSourceChange(nowAC bool) {
 	a.log("power source changed: external=%v", nowAC)
+	if nowAC {
+		a.acSince = time.Now()
+	} else {
+		a.acSince = time.Time{}
+	}
 	if a.elevated && (a.caps.Lenovo() || !a.caps.Ready) {
 		a.work(func() {
 			time.Sleep(3 * time.Second)
@@ -1899,21 +1947,24 @@ func (a *app) onSourceChange(nowAC bool) {
 				a.log("lenovo after the power source change: %q", raw)
 				if nowAC {
 					a.mainsBack(info)
+					a.afterMainsCheck()
 				}
 			})
 		})
 	} else if nowAC {
 		a.work(func() {
 			time.Sleep(3 * time.Second)
-			a.post(func() { a.mainsBack(nil) })
+			a.post(func() { a.mainsBack(nil); a.afterMainsCheck() })
 		})
 	}
 	if !nowAC && a.track != nil && a.track.Kind == modeGame {
 		a.leaveTrack("charger unplugged")
 	}
 	if a.st.Mode == modeBlackout {
-		a.applyPower()
-		a.saveState()
+		if !nowAC { // with a charger the settings wait until it is clear whether the power is back
+			a.applyPower()
+			a.saveState()
+		}
 		if nowAC {
 			a.balloon("Появилось внешнее питание",
 				"Если дали свет, кликните по значку, чтобы вернуть обычные настройки. Если это павербанк, ничего делать не нужно.", false)
@@ -1922,7 +1973,9 @@ func (a *app) onSourceChange(nowAC bool) {
 	}
 	if a.st.Mode == modeNone {
 		// Finish a power mode restore that had to wait for this source.
-		if (nowAC && a.st.OverlayAC != "") || (!nowAC && a.st.OverlayDC != "") {
+		if a.returning() {
+			// the power plan step of the return does it
+		} else if (nowAC && a.st.OverlayAC != "") || (!nowAC && a.st.OverlayDC != "") {
 			a.restoreOverlayForCurrentSource()
 			a.saveState()
 		}
@@ -1932,6 +1985,15 @@ func (a *app) onSourceChange(nowAC bool) {
 	}
 	if !nowAC && a.cfg.AutoEnable {
 		a.enable("auto")
+	}
+}
+
+// afterMainsCheck applies the blackout settings for the charger when the
+// power did not come back (a power bank), a few seconds after it appeared.
+func (a *app) afterMainsCheck() {
+	if a.st.Mode == modeBlackout {
+		a.applyPower()
+		a.saveState()
 	}
 }
 
@@ -2104,12 +2166,21 @@ func (a *app) addIcon() {
 	setW(n.Tip[:], a.lastTip)
 	r, _, _ := pShellNotifyIcon.Call(nimAdd, uintptr(unsafe.Pointer(&n)))
 	if r == 0 {
-		a.log("tray icon could not be added")
+		if !a.iconOff {
+			a.log("tray icon could not be added, will try again")
+		}
+		a.iconOff = true
+		return
 	}
+	if a.iconOff {
+		a.log("tray icon added")
+	}
+	a.iconOff = false
 }
 
 func (a *app) refresh() {
 	a.updateWidget()
+	a.updateFly()
 	tip, icon := a.tipText(), a.curIcon()
 	if tip == a.lastTip && icon == a.lastIcon {
 		return
@@ -2319,7 +2390,20 @@ const tipsText = `Это приложение не может сделать з�
 const trayHogCPU = 4.0
 
 // trayProfiles are the profiles offered in the tray menu, in the order of the window.
-var trayProfiles = [][2]string{{"auto", "Авто"}, {"work", "Работа"}, {"game", "Игра"}, {"film", "Кино"}, {"build", "Сборка"}, {"quiet", "Тишина"}}
+var trayProfiles = [][2]string{{"auto", "Авто"}, {"work", "Работа"}, {"game", "Игра"}, {"film", "Кино"}, {"quiet", "Тишина"}, {"build", "Сборка"}}
+
+// shownProfiles leaves out the profiles that are only for some people
+// until they are turned on in the window.
+func (a *app) shownProfiles() [][2]string {
+	var out [][2]string
+	for _, p := range trayProfiles {
+		if p[0] == "build" && !a.cfg.BuildMode {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
+}
 
 // showMenu is the short menu of the tray icon: what is going on, the few
 // things worth doing without opening the window, and the way into it.
@@ -2371,6 +2455,9 @@ func (a *app) showMenu() {
 			}
 		}
 		for i, p := range trayProfiles {
+			if p[0] == "build" && !a.cfg.BuildMode {
+				continue
+			}
 			add(pm, idProfileBase+i, chk(cur == p[0]), p[1])
 		}
 	}
@@ -2466,6 +2553,8 @@ func (a *app) shutdown() {
 		return
 	}
 	a.closing = true
+	a.finishReturn()
+	a.releaseBackground()
 	closeUIWindows()
 	a.leaveTrack("app is closing")
 	a.saveState()
@@ -2506,13 +2595,9 @@ func wndProc(hwnd, msg, wparam, lparam uintptr) uintptr {
 	case wmTray:
 		switch uint32(lparam) & 0xffff {
 		case wmLButtonUp:
-			if a.cfg.Click == "panel" && a.api != nil {
-				a.openUI("panel")
-			} else {
-				a.toggle()
-			}
+			a.trayClick(false)
 		case wmRButtonUp:
-			a.showMenu()
+			a.trayClick(true)
 		}
 		return 0
 	case wmPost:
@@ -2702,6 +2787,13 @@ func main() {
 		a.st.OutageStart, a.st.OutagePct, a.st.BankUsedWh = time.Now().Format(time.RFC3339), a.percent(), 0
 		a.saveState()
 	}
+	// A return cut short by a crash or a reboot is finished, slowly.
+	if a.st.Mode == modeNone && (len(a.st.Schemes) > 0 || a.st.FanSaved || len(a.st.GPUPrefs) > 0 ||
+		a.st.LimitLifted || len(a.st.RefreshPrevs) > 0 || a.st.RefreshSaved || len(a.st.Services) > 0) {
+		a.log("settings left from an outage, they come back after the start")
+		a.acSince = time.Now()
+		a.planReturn(a.returnSteps())
+	}
 	// A game or film mode left over from a crash or a reboot is undone.
 	if a.st.Mode != modeNone && a.st.Mode != modeBlackout {
 		a.log("cleaning up after an interrupted %s mode", a.st.Mode)
@@ -2716,6 +2808,10 @@ func main() {
 	}
 	if a.st.Mode != modeBlackout && len(a.st.GPUPrefs) > 0 {
 		a.liteGPURestore()
+		a.saveState()
+	}
+	if a.st.TouchpadSaved { // a game was cut short, give the touchpad its setting back
+		a.touchpadRestore()
 		a.saveState()
 	}
 	// Autostart keeps pointing at this file after an update.
@@ -2733,6 +2829,7 @@ func main() {
 
 	a.addIcon()
 	a.createWidget(inst)
+	a.createFly(inst)
 	a.setHotkey()
 	a.startupReport()
 	a.probeChargeLimit()

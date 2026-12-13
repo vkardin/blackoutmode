@@ -22,6 +22,7 @@ type schedCtl struct {
 	lifted  time.Time // outage the charge limit has been lifted for
 	logged  string
 	note    string // the last answer written to the log
+	missing string // the missing group the user has been told about
 }
 
 // schedPlace returns the region and the group: from config.ini, or from the
@@ -57,7 +58,19 @@ func (a *app) schedStatus() schedStatus {
 	if !a.cfg.Schedule || !a.sched.loaded || region == "" || a.sched.id != region {
 		return schedStatus{}
 	}
+	if group != "" && len(a.sched.region.Days) > 0 && !a.sched.region.HasGroup(group) {
+		return schedStatus{Missing: group}
+	}
 	return ScheduleStatus(a.sched.region, group, time.Now())
+}
+
+// schedAhead is the timeline of the next hours for the widget.
+func (a *app) schedAhead(hours int) []aheadSeg {
+	region, group := a.schedPlace()
+	if !a.cfg.Schedule || !a.sched.loaded || region == "" || a.sched.id != region {
+		return nil
+	}
+	return ScheduleAhead(a.sched.region, group, time.Now(), hours)
 }
 
 // fetchSchedule refreshes the schedule at most once in 15 minutes.
@@ -126,6 +139,12 @@ func (a *app) fetchSchedule(force bool) {
 				a.sched.note = note
 				a.log("schedule %s: %s", region, note)
 			}
+			if st := a.schedStatus(); st.Missing != "" && st.Missing != a.sched.missing {
+				a.sched.missing = st.Missing
+				a.log("schedule %s: no group %q, the region has %v", region, st.Missing, a.sched.region.GroupNames())
+				a.balloon("Очереди "+st.Missing+" больше нет в графике",
+					"Выбери свою очередь в окне, раздел «График».", false)
+			}
 			a.refresh()
 		})
 	}()
@@ -146,6 +165,7 @@ func (a *app) scheduleTick() {
 	}
 	if a.cfg.WarnBefore && left < time.Duration(a.cfg.WarnMin)*time.Minute && !a.sched.warned.Equal(st.NextOff) {
 		a.sched.warned = st.NextOff
+		a.tg(fmt.Sprintf("Скоро отключение по графику, около %s. В батарее %d%%.", st.NextOff.Format("15:04"), a.percent()))
 		a.balloon("Скоро отключение по графику",
 			fmt.Sprintf("Около %s, возможен сдвиг на полчаса. В батарее %d%%.", st.NextOff.Format("15:04"), a.percent()), false)
 	}

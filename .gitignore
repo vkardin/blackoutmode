@@ -1,4 +1,5 @@
 *.exe
+!third_party/**/*.exe
 *.syso
 *.res
 dist/

@@ -9,6 +9,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // MatchService reports whether a service is covered by one of the patterns.
@@ -116,32 +117,128 @@ type widgetInput struct {
 	BankWh   float64 // estimated energy left in the power bank, W*h
 }
 
-// WidgetLines returns the large and the small line of the widget.
-func WidgetLines(in widgetInput) (string, string) {
-	if !in.BatOK {
-		return "Батарея не найдена", ""
+// widgetView is what the on-screen widget says, laid out by the drawing code.
+type widgetView struct {
+	Big        string // the charge, "78%"
+	Right      string // how long it lasts, or what the power is doing
+	Sub        string // the draw and where the power comes from
+	Sched      string // the schedule, empty when there is none
+	SchedRight string // the countdown to the next change
+	SchedColor [3]byte
+	Ahead      []aheadSeg // the next hours by the schedule
+	Ticks      [3]string  // times under the timeline: now, middle, end
+}
+
+// widgetAheadHours is how far ahead the widget timeline looks.
+const widgetAheadHours = 12
+
+// LastsVerdict compares how long the charge lasts with when the power is
+// due back by the schedule, with half an hour of slack for the schedule.
+func LastsVerdict(hours float64, back, now time.Time) (text string, short bool) {
+	if hours < 0 || back.IsZero() || !back.After(now) {
+		return "", false
 	}
-	pct := fmt.Sprintf("%d%%", in.Percent)
-	if !in.OnAC {
-		if in.AvgW > 0.5 {
+	need := back.Sub(now).Hours() + 0.5
+	if hours < need {
+		return "может не хватить до света: заряда ≈" + FmtDur(hours) + ", свет ≈" + back.In(kyiv()).Format("15:04"), true
+	}
+	return "до света хватит, запас ≈" + FmtDur(hours-need), false
+}
+
+// FmtLeft formats a wait as "1 ч 40 мин" or "25 мин".
+func FmtLeft(d time.Duration) string {
+	m := int(d.Minutes() + 0.5)
+	if m < 1 {
+		m = 1
+	}
+	if m < 60 {
+		return fmt.Sprintf("%d мин", m)
+	}
+	if m%60 == 0 {
+		return fmt.Sprintf("%d ч", m/60)
+	}
+	return fmt.Sprintf("%d ч %d мин", m/60, m%60)
+}
+
+// WidgetView builds the text of the widget from the battery and the schedule.
+func WidgetView(in widgetInput, st schedStatus, ahead []aheadSeg, now time.Time) widgetView {
+	var v widgetView
+	switch {
+	case !in.BatOK:
+		v.Big, v.Sub = "—", "батарея не найдена"
+	case !in.OnAC:
+		v.Big = fmt.Sprintf("%d%%", in.Percent)
+		switch {
+		case in.AvgW > 0.5:
 			eta := in.AvgW
 			if in.EtaW > 0.5 {
 				eta = in.EtaW
 			}
-			return pct + " · " + FmtDur(in.RemainWh/eta), fmt.Sprintf("%.1f Вт · от батареи", in.AvgW)
+			v.Right = FmtDur(in.RemainWh / eta)
+			v.Sub = fmt.Sprintf("от батареи · %.1f Вт", in.AvgW)
+		case in.LastW > 1:
+			v.Right = "≈" + FmtDur(in.RemainWh/in.LastW)
+			v.Sub = "от батареи · замеряю расход"
+		default:
+			v.Sub = "от батареи · замеряю расход"
 		}
-		if in.LastW > 1 {
-			return pct + " · ≈" + FmtDur(in.RemainWh/in.LastW), "от батареи · замеряю расход"
+	case in.Blackout && in.LastW > 1:
+		v.Big = fmt.Sprintf("%d%%", in.Percent)
+		v.Right = "≈" + FmtDur((in.RemainWh+in.BankWh)/in.LastW)
+		v.Sub = "павербанк ≈" + FmtDur(in.BankWh/in.LastW) + " · батарея ≈" + FmtDur(in.RemainWh/in.LastW)
+	case in.Charging && in.RateW > 0.5:
+		v.Big, v.Right = fmt.Sprintf("%d%%", in.Percent), "зарядка"
+		v.Sub = fmt.Sprintf("+%.0f Вт в батарею", in.RateW)
+	default:
+		v.Big, v.Right, v.Sub = fmt.Sprintf("%d%%", in.Percent), "от сети", ""
+		if in.Blackout {
+			v.Sub = "от павербанка"
 		}
-		return pct, "от батареи · замеряю расход"
 	}
-	if in.Charging && in.RateW > 0.5 {
-		return pct + " · зарядка", fmt.Sprintf("+%.0f Вт в батарею", in.RateW)
+
+	left := func(t time.Time) string {
+		if t.IsZero() || !t.After(now) {
+			return ""
+		}
+		return FmtLeft(t.Sub(now))
 	}
-	if in.Blackout && in.LastW > 1 {
-		return pct + " · ≈" + FmtDur(in.RemainWh/in.LastW), "павербанк ≈" + FmtDur(in.BankWh/in.LastW)
+	at := func(t time.Time) string { return "≈" + t.Format("15:04") }
+	switch {
+	case st.Missing != "":
+		v.Sched, v.SchedColor = "очереди "+st.Missing+" нет в графике", colorBank
+		return v
+	case !st.Known:
+		return v
+	case st.State == powerOff:
+		v.Sched, v.SchedColor = "света нет", colorLow
+		if !st.ChangeAt.IsZero() {
+			v.Sched = "свет дадут " + at(st.ChangeAt)
+			v.SchedRight = left(st.ChangeAt)
+		}
+	case st.State == powerMaybe:
+		v.Sched, v.SchedColor = "возможно отключение", colorBank
+		if !st.ChangeAt.IsZero() {
+			v.Sched += " до " + at(st.ChangeAt)
+			v.SchedRight = left(st.ChangeAt)
+		}
+	case !st.NextOff.IsZero():
+		v.Sched, v.SchedColor = "отключение "+at(st.NextOff), colorOK
+		if st.NextOff.Sub(now) < time.Hour {
+			v.SchedColor = colorBank
+		}
+		v.SchedRight = "через " + left(st.NextOff)
+	default:
+		v.Sched, v.SchedColor = "отключений не будет", colorOK
 	}
-	return pct, "внешнее питание"
+	if !st.Usable {
+		v.SchedRight, v.SchedColor = "график устарел", colorDim
+	}
+	if len(ahead) > 0 {
+		v.Ahead = ahead
+		half := time.Duration(widgetAheadHours) * time.Hour / 2
+		v.Ticks = [3]string{"сейчас", now.Add(half).In(kyiv()).Format("15:04"), now.Add(2 * half).In(kyiv()).Format("15:04")}
+	}
+	return v
 }
 
 // RememberGame puts a game path at the front of the list of known games,
@@ -210,6 +307,7 @@ type bankCalib struct {
 	MarkPct float64 // charge the user gave last time, -1 if never
 	ModelWh float64 // energy counted since then without the correction factor
 	Factor  float64 // real energy taken from the bank per counted W*h, 0 while unknown
+	Weight  float64 // W*h of corrections the factor rests on
 }
 
 // BankFix applies the charge the user read off the power bank. It returns the
@@ -224,9 +322,19 @@ func BankFix(c bankCalib, pct float64) (float64, bankCalib) {
 		// first correction or the bank was charged in between: start over
 		c.MarkPct, c.ModelWh = pct, 0
 	case c.MarkPct-pct >= 5 && c.ModelWh >= 5:
-		ratio := math.Max(0.6, math.Min(2.5, c.CapWh*(c.MarkPct-pct)/100/c.ModelWh))
+		span := c.CapWh * (c.MarkPct - pct) / 100 // what the bank really gave
+		ratio := math.Max(0.6, math.Min(2.5, span/c.ModelWh))
 		if c.Factor > 0 {
-			ratio = (c.Factor + ratio) / 2
+			// every correction counts, a long stretch more than a short one;
+			// the weight is capped, so the factor keeps following the bank
+			w := c.Weight
+			if w <= 0 {
+				w = span
+			}
+			ratio = (c.Factor*w + ratio*span) / (w + span)
+			c.Weight = math.Min(w+span, 120)
+		} else {
+			c.Weight = span
 		}
 		c.Factor, c.MarkPct, c.ModelWh = ratio, pct, 0
 	}
@@ -309,17 +417,13 @@ type widgetBar struct {
 	Color [3]byte
 }
 
-// widgetBars places the bars inside the widget picture, in pixels.
-type widgetBars struct {
-	List       []widgetBar
-	X, Y, W, H int
-	Gap        int
-}
-
 var (
 	colorOK   = [3]byte{0x63, 0xd3, 0x91}
 	colorBank = [3]byte{0xf2, 0xb8, 0x4b}
 	colorLow  = [3]byte{0xff, 0x8f, 0x7a}
+	colorDim  = [3]byte{0x9a, 0x9a, 0x9a}
+	colorOut  = [3]byte{0xf2, 0x8b, 0x3c} // an outage on the timeline
+	colorMay  = [3]byte{0xc9, 0xa8, 0x55} // a possible outage
 )
 
 // BatteryColor is green, amber from 30% down and red from 10% down.
@@ -335,11 +439,14 @@ func BatteryColor(pct int) [3]byte {
 
 // pill is how much of the pixel at (cx, cy) a rounded bar covers, 0 to 1.
 func pill(cx, cy, x0, y0, x1, y1 float64) float64 {
-	r := (y1 - y0) / 2
-	if x1-x0 < 2*r {
-		r = (x1 - x0) / 2
-	}
-	if r <= 0 {
+	return rrect(cx, cy, x0, y0, x1, y1, (y1-y0)/2)
+}
+
+// rrect is how much of the pixel at (cx, cy) a rectangle with corners
+// rounded by r covers, 0 to 1.
+func rrect(cx, cy, x0, y0, x1, y1, r float64) float64 {
+	r = math.Min(r, math.Min(x1-x0, y1-y0)/2)
+	if r < 0 || x1 <= x0 || y1 <= y0 {
 		return 0
 	}
 	dx := math.Max(math.Max(x0+r-cx, cx-(x1-r)), 0)
@@ -347,48 +454,147 @@ func pill(cx, cy, x0, y0, x1, y1 float64) float64 {
 	return math.Min(math.Max(r-math.Hypot(dx, dy)+0.5, 0), 1)
 }
 
-// ComposeWidget turns grey text coverage (BGRA, text drawn white on black)
-// into a rounded dark panel with premultiplied alpha, in place, and draws
-// the bars into it.
-func ComposeWidget(px []byte, w, h int, radius float64, bars widgetBars) {
-	const bgA, trackA = 0.80, 0.16
-	bg := [3]float64{0x1c, 0x18, 0x15} // B, G, R
+// wShape is a filled shape of the widget, in pixels. A pill has rounded
+// ends; Clip* limit it to a horizontal range, for parts of one long pill.
+type wShape struct {
+	X0, Y0, X1, Y1 float64
+	ClipX0, ClipX1 float64
+	Color          [3]byte
+	A              float64
+	Circle         bool    // a dot inside the box instead of a pill
+	R              float64 // corner radius; 0 makes a pill
+	Stroke         float64 // only an outline of this width
+}
+
+// wText gives the text inside a box its colour. Text outside every box is white.
+type wText struct {
+	X0, Y0, X1, Y1 int
+	Color          [3]byte
+}
+
+// widgetScene is everything drawn around the text of the widget.
+type widgetScene struct {
+	Radius float64
+	BgA    float64 // how opaque the panel is; the text stays opaque anyway
+	Halo   float64 // radius of the soft shadow around the text, in pixels
+	Shapes []wShape
+	Texts  []wText
+}
+
+// WidgetBgAlpha turns the opacity setting (30 to 100) into the panel alpha:
+// at 30 the panel is barely there, the text with its shadow carries it.
+func WidgetBgAlpha(opacity int) float64 {
+	return 0.06 + float64(clamp(opacity, 30, 100)-30)/70*0.86
+}
+
+func (s wShape) cover(cx, cy float64) float64 {
+	var f float64
+	if s.Circle {
+		r := math.Min(s.X1-s.X0, s.Y1-s.Y0) / 2
+		f = math.Min(math.Max(r-math.Hypot(cx-(s.X0+s.X1)/2, cy-(s.Y0+s.Y1)/2)+0.5, 0), 1)
+	} else {
+		r := s.R
+		if r <= 0 {
+			r = (s.Y1 - s.Y0) / 2
+		}
+		f = rrect(cx, cy, s.X0, s.Y0, s.X1, s.Y1, r)
+		if s.Stroke > 0 {
+			k := s.Stroke
+			f -= rrect(cx, cy, s.X0+k, s.Y0+k, s.X1-k, s.Y1-k, math.Max(r-k, 0))
+			f = math.Max(f, 0)
+		}
+	}
+	if s.ClipX1 > s.ClipX0 {
+		f *= math.Min(math.Max(math.Min(cx-s.ClipX0, s.ClipX1-cx)+0.5, 0), 1)
+	}
+	return f * s.A
+}
+
+// ComposeScene turns text coverage (BGRA, text drawn white on black) into
+// the finished widget with premultiplied alpha, in place: a rounded panel,
+// the shapes, a soft dark shadow around the text so that it reads on any
+// wallpaper, and the text in its colours on top.
+func ComposeScene(px []byte, w, h int, sc widgetScene) {
+	n := w * h
+	cov := make([]float64, n)
+	for i := 0; i < n; i++ {
+		cov[i] = float64(px[i*4]) / 255
+	}
+	// the shadow: the text grown by Halo pixels, fading outwards
+	halo := make([]float64, n)
+	if r := int(math.Ceil(sc.Halo)); r > 0 {
+		tmp := make([]float64, n)
+		for y := 0; y < h; y++ { // along x
+			for x := 0; x < w; x++ {
+				m := 0.0
+				for d := -r; d <= r; d++ {
+					if xx := x + d; xx >= 0 && xx < w {
+						if v := cov[y*w+xx] * (1 - math.Abs(float64(d))/(sc.Halo+1)); v > m {
+							m = v
+						}
+					}
+				}
+				tmp[y*w+x] = m
+			}
+		}
+		for y := 0; y < h; y++ { // along y
+			for x := 0; x < w; x++ {
+				m := 0.0
+				for d := -r; d <= r; d++ {
+					if yy := y + d; yy >= 0 && yy < h {
+						if v := tmp[yy*w+x] * (1 - math.Abs(float64(d))/(sc.Halo+1)); v > m {
+							m = v
+						}
+					}
+				}
+				halo[y*w+x] = m
+			}
+		}
+	}
+	shadowA := 0.25 + 0.5*(1-sc.BgA)
+	bg := [3]float64{0x15, 0x18, 0x1c} // R, G, B
+	fw, fh := float64(w), float64(h)
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {
-			o := (y*w + x) * 4
-			c := float64(px[o]) / 255
+			i := y*w + x
 			cx, cy := float64(x)+0.5, float64(y)+0.5
-			dx := math.Max(math.Max(radius-cx, cx-(float64(w)-radius)), 0)
-			dy := math.Max(math.Max(radius-cy, cy-(float64(h)-radius)), 0)
-			m := math.Min(math.Max(radius-math.Hypot(dx, dy)+0.5, 0), 1)
-			col := [3]float64{bg[0]*bgA*(1-c) + 255*c, bg[1]*bgA*(1-c) + 255*c, bg[2]*bgA*(1-c) + 255*c}
-			alpha := bgA + (1-bgA)*c
-			for i, b := range bars.List {
-				y0 := float64(bars.Y + i*(bars.H+bars.Gap))
-				y1 := y0 + float64(bars.H)
-				if cy < y0-1 || cy > y1+1 {
+			dx := math.Max(math.Max(sc.Radius-cx, cx-(fw-sc.Radius)), 0)
+			dy := math.Max(math.Max(sc.Radius-cy, cy-(fh-sc.Radius)), 0)
+			mask := math.Min(math.Max(sc.Radius-math.Hypot(dx, dy)+0.5, 0), 1)
+			// premultiplied colour and alpha
+			col := [3]float64{bg[0] * sc.BgA, bg[1] * sc.BgA, bg[2] * sc.BgA}
+			alpha := sc.BgA
+			over := func(c [3]float64, f float64) {
+				if f <= 0 {
+					return
+				}
+				for k := range col {
+					col[k] = col[k]*(1-f) + c[k]*f
+				}
+				alpha = alpha*(1-f) + f
+			}
+			for _, s := range sc.Shapes {
+				if cy < s.Y0-1 || cy > s.Y1+1 || cx < s.X0-1 || cx > s.X1+1 {
 					continue
 				}
-				x0, x1 := float64(bars.X), float64(bars.X+bars.W)
-				if t := pill(cx, cy, x0, y0, x1, y1) * trackA; t > 0 {
-					for k := range col {
-						col[k] = col[k]*(1-t) + 255*t
-					}
-					alpha += (1 - alpha) * t
-				}
-				frac := math.Max(0, math.Min(1, b.Frac))
-				if f := pill(cx, cy, x0, y0, x0+(x1-x0)*frac, y1); f > 0 && frac > 0 {
-					rgb := [3]float64{float64(b.Color[2]), float64(b.Color[1]), float64(b.Color[0])} // to B, G, R
-					for k := range col {
-						col[k] = col[k]*(1-f) + rgb[k]*f
-					}
-					alpha += (1 - alpha) * f
-				}
+				over([3]float64{float64(s.Color[0]), float64(s.Color[1]), float64(s.Color[2])}, s.cover(cx, cy))
 			}
-			for i := 0; i < 3; i++ {
-				px[o+i] = byte(col[i]*m + 0.5)
+			over([3]float64{}, halo[i]*shadowA)
+			if c := cov[i]; c > 0 {
+				tc := [3]float64{255, 255, 255}
+				for _, t := range sc.Texts {
+					if x >= t.X0 && x < t.X1 && y >= t.Y0 && y < t.Y1 {
+						tc = [3]float64{float64(t.Color[0]), float64(t.Color[1]), float64(t.Color[2])}
+						break
+					}
+				}
+				over(tc, c)
 			}
-			px[o+3] = byte(alpha*m*255 + 0.5)
+			o := i * 4
+			px[o] = byte(col[2]*mask + 0.5) // B
+			px[o+1] = byte(col[1]*mask + 0.5)
+			px[o+2] = byte(col[0]*mask + 0.5)
+			px[o+3] = byte(alpha*mask*255 + 0.5)
 		}
 	}
 }

@@ -135,7 +135,7 @@ type dayLine struct {
 
 // ScheduleDays lays the published days of a group out as bars.
 func ScheduleDays(r schedRegion, group string) []dayLine {
-	var out []dayLine
+	out := []dayLine{}
 	for _, day := range r.Days {
 		iv, ok := day.Groups[group]
 		if !ok {

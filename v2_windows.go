@@ -59,6 +59,9 @@ func (a *app) detectCaps() {
 		low := uint32(a.cfg.RefreshHz)
 		hz = hasRefresh(cur, low) && (cur.Frequency > low || (a.st.RefreshSaved && a.st.RefreshPrev > low))
 	}
+	if !hz {
+		hz = anyScreenLowers(uint32(a.cfg.RefreshHz), a.st.RefreshPrevs)
+	}
 	a.work(func() {
 		out, _ := runPS(capsScript)
 		kv := parseKVs(out)
@@ -212,6 +215,10 @@ func (a *app) v2Tick() {
 		return
 	}
 	// once a minute from here on
+	if a.st.Mode == modeBlackout {
+		a.stretchTick()
+		a.syncRadios() // headphones may have come or gone
+	}
 	if st := a.schedStatus(); a.cfg.BankWarn && a.st.BankKnown && a.cfg.PowerbankWh > 0 && st.Known && st.Usable &&
 		!st.NextOff.IsZero() && time.Until(st.NextOff) < 3*time.Hour && a.st.Mode != modeBlackout &&
 		a.st.BankLeftWh < float64(a.cfg.PowerbankWh)/2 && !a.bankAsked.Equal(st.NextOff) {
@@ -232,19 +239,31 @@ func (a *app) v2Tick() {
 		})
 	}
 	if a.cfg.UpdateCheck && time.Since(a.updTried) > 24*time.Hour && !a.st.WifiOff {
-		a.updTried = time.Now()
-		repo := a.updateRepo()
-		go func() {
-			rel := latestRelease(repo)
-			a.post(func() {
-				if rel.Tag != "" && NewerVersion(rel.Tag, version) && rel.Tag != a.update {
-					a.update, a.updateRel = rel.Tag, rel
-					a.log("update available: %s (file: %v)", rel.Tag, rel.URL != "")
-					a.balloon("Вышла новая версия", "BlackoutMode "+strings.TrimPrefix(rel.Tag, "v")+". Обновиться можно в окне программы, на «Обзоре».", false)
-				}
-			})
-		}()
+		a.checkUpdateNow(false)
 	}
+}
+
+// checkUpdateNow asks GitHub about a new version. Asked by hand, it also
+// says when there is none.
+func (a *app) checkUpdateNow(byHand bool) {
+	a.updTried = time.Now()
+	repo := a.updateRepo()
+	go func() {
+		rel := latestRelease(repo)
+		a.post(func() {
+			switch {
+			case rel.Tag != "" && NewerVersion(rel.Tag, version) && rel.Tag != a.update:
+				a.update, a.updateRel = rel.Tag, rel
+				a.log("update available: %s (file: %v)", rel.Tag, rel.URL != "")
+				a.balloon("Вышла новая версия", "BlackoutMode "+strings.TrimPrefix(rel.Tag, "v")+". Обновиться можно кнопкой в панели у значка.", false)
+			case byHand && rel.Tag == "":
+				a.balloon("Не удалось проверить", "GitHub не ответил. Проверьте интернет и попробуйте позже.", false)
+			case byHand && a.update == "":
+				a.balloon("Обновлений нет", "У вас последняя версия, "+version+".", false)
+			}
+			a.refresh()
+		})
+	}()
 }
 
 func idleFor() time.Duration {
@@ -757,7 +776,14 @@ func (a *app) openUI(view string) {
 	if view == "panel" && time.Since(a.panelClosed) < 400*time.Millisecond {
 		return // the click that closed the panel should not open it again
 	}
+	page := ""
+	if view != "" && view != "panel" {
+		page, view = view, "" // a page of the main window
+	}
 	link := a.api.URL(view)
+	if page != "" {
+		link += "#" + page
+	}
 	exe, err := os.Executable()
 	if err != nil || a.uiBroken {
 		a.openUIBrowser(view, link)
@@ -859,6 +885,9 @@ type stateView struct {
 	GPU        string   `json:"gpu"`
 	GPUUsers   []string `json:"gpuUsers"`
 	Since      string   `json:"since"`
+	Lasts      string   `json:"lasts,omitempty"` // will the charge last until the power is back
+	Short      bool     `json:"short,omitempty"`
+	Headphones string   `json:"headphones,omitempty"`
 	Sched      struct {
 		Known    bool   `json:"known"`
 		Usable   bool   `json:"usable"`
@@ -867,6 +896,7 @@ type stateView struct {
 		NextOff  string `json:"nextOff"`
 		Region   string `json:"region"`
 		Group    string `json:"group"`
+		Missing  string `json:"missing,omitempty"`
 	} `json:"sched"`
 	Caps       caps        `json:"caps"`
 	Update     string      `json:"update"`
@@ -878,6 +908,63 @@ type stateView struct {
 	SetupDone  bool        `json:"setupDone"`
 	Autostart  bool        `json:"autostart"`
 	LimitOn    bool        `json:"limitOn"`
+}
+
+// hoursLeft is how long the battery, and the power bank without power,
+// will last at the current draw; -1 while the draw is unknown.
+func (a *app) hoursLeft() float64 {
+	in := a.widgetInput()
+	w := 0.0
+	switch {
+	case in.AvgW > 0.5:
+		w = in.AvgW
+	case in.LastW > 1:
+		w = in.LastW
+	}
+	if w <= 0 || !a.batOK {
+		return -1
+	}
+	wh := in.RemainWh
+	if a.st.Mode == modeBlackout || a.st.BankKnown {
+		wh += in.BankWh // already in terms of what reaches the laptop
+	}
+	if in.EtaW > 0.5 {
+		w = in.EtaW
+	}
+	return wh / w
+}
+
+// lastsAdvice says, without power, whether the charge lasts until the
+// power is due back.
+func (a *app) lastsAdvice() (string, bool) {
+	st := a.schedStatus()
+	if a.st.Mode != modeBlackout || !st.Known || !st.Usable || st.State != powerOff || st.ChangeAt.IsZero() {
+		return "", false
+	}
+	return LastsVerdict(a.hoursLeft(), st.ChangeAt, time.Now())
+}
+
+// stretchTick runs once a minute without power: when the charge may not
+// last until the power is back, it tells the user and dims the screen.
+func (a *app) stretchTick() {
+	text, short := a.lastsAdvice()
+	if !short || a.st.OutageStart == "" || a.stretched == a.st.OutageStart {
+		return
+	}
+	a.stretched = a.st.OutageStart
+	a.log("stretch: %s", text)
+	r := []rune(text)
+	msg := strings.ToUpper(string(r[:1])) + string(r[1:]) + "."
+	if a.cfg.Stretch && a.cfg.SetBrightness {
+		msg += " Яркость снижена до 30%, закрой лишнее."
+		a.work(func() {
+			if cur, ok := readBrightness(); ok && cur > 30 {
+				setBrightness(30)
+			}
+		})
+	}
+	a.balloon("Может не хватить до света", msg, true)
+	a.tg(msg)
 }
 
 func (a *app) stateNow() stateView {
@@ -898,18 +985,8 @@ func (a *app) stateNow() stateView {
 	case in.LastW > 1:
 		v.Watts = in.LastW
 	}
-	v.Hours = -1
-	if v.Watts > 0 && a.batOK {
-		wh := in.RemainWh
-		if a.st.Mode == modeBlackout || a.st.BankKnown {
-			wh += in.BankWh // already in terms of what reaches the laptop
-		}
-		eta := v.Watts
-		if in.EtaW > 0.5 {
-			eta = in.EtaW
-		}
-		v.Hours = wh / eta
-	}
+	v.Hours = a.hoursLeft()
+	v.Lasts, v.Short = a.lastsAdvice()
 	v.BankWh, v.BankCap, v.BankKnow = a.bankLeft(), a.cfg.PowerbankWh, a.st.BankKnown
 	v.BankFactor = BankFactor(a.st.BankFactor)
 	if !a.uiAsk.IsZero() {
@@ -920,7 +997,7 @@ func (a *app) stateNow() stateView {
 		v.Since = t.Format("15:04")
 	}
 	st := a.schedStatus()
-	v.Sched.Known, v.Sched.Usable, v.Sched.State = st.Known, st.Usable, st.State
+	v.Sched.Known, v.Sched.Usable, v.Sched.State, v.Sched.Missing = st.Known, st.Usable, st.State, st.Missing
 	if !st.ChangeAt.IsZero() {
 		v.Sched.ChangeAt = st.ChangeAt.Format("15:04")
 	}
@@ -928,6 +1005,7 @@ func (a *app) stateNow() stateView {
 		v.Sched.NextOff = st.NextOff.Format("15:04")
 	}
 	v.Sched.Region, v.Sched.Group = a.schedPlace()
+	v.Headphones = a.headphones()
 	v.Caps = a.caps
 	v.Caps.Limit, v.Caps.Battery = a.limitKnown, a.batOK
 	v.UpdateFile, v.Updating, v.UpdateErr = a.updateRel.URL != "", a.updating, a.updateErr
@@ -1000,6 +1078,14 @@ func (a *app) Action(name string, arg map[string]string) (v any, err error) {
 			switch arg["key"] {
 			case "hotkey":
 				a.setHotkey()
+			case "game_touchpad":
+				if !a.cfg.GameTouchpad {
+					a.touchpadRestore()
+					a.saveState()
+				} else if a.track != nil && (a.track.Kind == modeGame || a.track.Kind == modeLite) {
+					a.touchpadApply()
+					a.saveState()
+				}
 			case "level", "ecores", "game_turbo", "lite_turbo":
 				a.reapply()
 			case "lite_game", "lite_gpu":
