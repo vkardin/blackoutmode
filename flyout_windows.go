@@ -502,7 +502,10 @@ func (a *app) drawFly(place bool) bool {
 	}
 
 	// lines worth a click
-	type line struct{ id, left, right string; rc [3]byte }
+	type line struct {
+		id, left, right string
+		rc              [3]byte
+	}
 	var lines []line
 	if a.cfg.PowerbankWh > 0 && a.batOK {
 		left := a.bankLeft()

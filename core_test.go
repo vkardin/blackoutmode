@@ -188,7 +188,7 @@ func TestParsers(t *testing.T) {
 func TestWidgetView(t *testing.T) {
 	now := time.Date(2026, 11, 28, 14, 0, 0, 0, kyiv())
 	cases := []struct {
-		in               widgetInput
+		in              widgetInput
 		big, right, sub string
 	}{
 		{widgetInput{}, "—", "", "батарея не найдена"},

@@ -22,10 +22,10 @@ type Config struct {
 	StrictCharger bool
 	ECores        bool
 	BTOff         bool
-	BTKeepAudio   bool // keep Bluetooth on for connected headphones
+	BTKeepAudio   bool     // keep Bluetooth on for connected headphones
 	BgHold        bool     // hold back busy background programs without power
 	Keep          []string // programs never held back
-	Stretch       bool // dim the screen when the charge may not last
+	Stretch       bool     // dim the screen when the charge may not last
 	PauseServices bool
 	Services      []string
 	PauseVPN      bool
