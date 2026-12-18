@@ -1,4 +1,4 @@
-<p align="center"><img src=".github/assets/project-banner.svg" alt="BlackoutMode by vkardin" width="100%"></p>
+<p align="center"><img src=".github/assets/banner-ru.png" alt="BlackoutMode: Ноутбук доживает до конца отключения" width="100%"></p>
 
 <h1 align="center">BlackoutMode</h1>
 
