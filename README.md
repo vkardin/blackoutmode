@@ -1,15 +1,14 @@
+<!-- header:start -->
 <p align="center"><img src=".github/assets/banner-en.png" alt="BlackoutMode: Your laptop lasts until the power is back" width="100%"></p>
 
-<h1 align="center">BlackoutMode</h1>
-
-<p align="center"><b>Your laptop lasts through the power outage</b><br>
-English · <a href="README.ru.md">Русский</a> · <a href="README.uk.md">Українська</a></p>
-
 <p align="center">
-<a href="https://github.com/vkardin/blackoutmode/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/vkardin/blackoutmode?label=Windows&logo=windows&logoColor=white"></a>
-<a href="https://vkardin.github.io/blackoutmode/"><img alt="Website" src="https://img.shields.io/badge/site-vkardin.github.io%2Fblackoutmode-222"></a>
-<a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
+<a href="https://github.com/vkardin/blackoutmode/releases/latest"><img src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/button-blackoutmode-download-en.svg" height="46" alt="Download"></a>
+<a href="https://vkardin.github.io/blackoutmode/"><img src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/button-blackoutmode-site-en.svg" height="46" alt="Website"></a>
 </p>
+
+<p align="center">Windows 10 and 11 · free · MIT<br>
+<b>English</b> · <a href="README.ru.md">Русский</a> · <a href="README.uk.md">Українська</a></p>
+<!-- header:end -->
 
 A small Windows tray app I wrote to keep my laptop alive through power outages. When the charger goes dead it squeezes the power draw, and when the grid is back it puts everything the way it was. Over time it grew profiles for games, films and builds, a power bank counter, a weekly clean-up and a window to see what is going on. Free, no account, nothing leaves your laptop.
 
@@ -57,15 +56,6 @@ On first start the program checks what the laptop has and hides what is missing.
 
 I use it every day on my Lenovo. Other laptops: not verified yet. Please [report](../../issues/new/choose) what you find.
 
-## Privacy
-
-BlackoutMode collects no data. Settings, the log and the statistics live next to the exe (or in `%AppData%\BlackoutMode` when that folder is read-only). The only things it downloads are the outage schedule and, once a day, the number of the latest version. Telegram messages go out only if you set up your own bot.
-
-## Feedback and support
-
-- Ideas and bug reports: [GitHub Issues](../../issues/new/choose)
-- Support the project: [Ko-fi](https://ko-fi.com/vkardin) or [Donatello](https://donatello.to/vkardin)
-
 ## Build
 
 Go 1.24 and the LLVM tools for the resources. The three libraries it needs are in `third_party`, nothing is downloaded:
@@ -87,24 +77,23 @@ The window is drawn by the WebView2 component that ships with Windows 11 (and wi
 | [`tools/`](tools) | `build.sh` runs the tests and builds `dist/BlackoutMode-<version>.exe` |
 | [`.github/workflows/`](.github/workflows) | `test.yml` runs the tests and the Windows build; `release.yml` publishes a release when a new version from `main_windows.go` reaches `main` |
 
+## Privacy
+
+BlackoutMode collects no data. Settings, the log and the statistics live next to the exe (or in `%AppData%\BlackoutMode` when that folder is read-only). The only things it downloads are the outage schedule and, once a day, the number of the latest version. Telegram messages go out only if you set up your own bot.
+
+## Feedback and support
+
+- Bugs and ideas: [GitHub Issues](https://github.com/vkardin/blackoutmode/issues)
+- The program is free. If it helps you, you can support it on [Ko-fi](https://ko-fi.com/vkardin), [Donatello](https://donatello.to/vkardin) or [with crypto](https://vkardin.github.io/blackoutmode/#donate). A star here helps too.
+
 ## License
 
 [MIT](LICENSE) © vkardin. Fonts: Geologica and Onest, SIL Open Font License (see `ui/f`).
 
 <!-- project-family:start -->
+## More programs
 
-[**vkardin / tools — all projects ↗**](https://vkardin.github.io/)
-## More tools by vkardin
+<p><a href="https://vkardin.github.io/video-glow/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-video-glow-en.svg" alt="Video Glow: Soft light around the video, in the colours of the picture"></a><a href="https://vkardin.github.io/leveler/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-leveler-en.svg" alt="Leveler: You hear the dialogue, explosions don’t blast"></a><a href="https://vkardin.github.io/snapt/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-snapt-en.svg" alt="Snapt: A screenshot in one key, arrows right on top"></a><a href="https://vkardin.github.io/video-drift/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-video-drift-en.svg" alt="Video Drift: Video in a small window above everything else"></a><a href="https://vkardin.github.io/koly/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-koly-en.svg" alt="Коли Є: When the power goes off, and when it is back"></a><a href="https://github.com/vkardin/porih"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-porih-en.svg" alt="Поріг: A courier’s route right to the door, with the intercom code"></a><a href="https://vkardin.github.io/tukk/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-tukk-en.svg" alt="Tukk: Shake the phone, the flashlight is on"></a><a href="https://vkardin.github.io/klokko/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-klokko-en.svg" alt="Klokko: A calm clock while your phone charges"></a><a href="https://vkardin.github.io/uni-homebot/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-uni-homebot-en.svg" alt="UNI: Your home server answers in Telegram"></a></p>
 
-| Project | Projects |
-| --- | --- |
-| **[Video Glow](https://vkardin.github.io/video-glow/)** | Ambient light around web videos. Soft glow, LED strips and room colour. [GitHub](https://github.com/vkardin/video-glow) |
-| **[Leveler](https://vkardin.github.io/leveler/)** | Even loudness for any video: louder dialogue, softer explosions, volume boost and speed. [GitHub](https://github.com/vkardin/leveler) |
-| **[Video Drift](https://vkardin.github.io/video-drift/)** | Floating video with subtitles, saved playback positions and timestamped notes. [GitHub](https://github.com/vkardin/video-drift) |
-| **[Snapt](https://vkardin.github.io/snapt/)** | Capture, annotate and export. A Windows, macOS and Linux app, plus a browser extension. [GitHub](https://github.com/vkardin/snapt) |
-| **[UNI](https://vkardin.github.io/uni-homebot/)** | Your home server in Telegram: apps, monitoring, notifications and a Mini App. [GitHub](https://github.com/vkardin/uni-homebot) |
-| **[Коли Є](https://vkardin.github.io/koly/)** | Power outage schedules for every region of Ukraine: status now, a countdown, today and tomorrow. Android app and Windows widget. [GitHub](https://github.com/vkardin/koly) |
-| **[Tukk](https://vkardin.github.io/tukk/)** | Phone gestures for everyday actions: shake for the flashlight, flip for silence. Android, in development. [GitHub](https://github.com/vkardin/tukk) |
-
-[github.com/vkardin](https://github.com/vkardin) · Independent tools · open source
+<p align="center"><a href="https://vkardin.github.io/">All programs</a> · <a href="https://github.com/vkardin">github.com/vkardin</a></p>
 <!-- project-family:end -->

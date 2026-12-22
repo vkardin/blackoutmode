@@ -1,15 +1,14 @@
+<!-- header:start -->
 <p align="center"><img src=".github/assets/banner-ru.png" alt="BlackoutMode: Ноутбук доживает до конца отключения" width="100%"></p>
 
-<h1 align="center">BlackoutMode</h1>
-
-<p align="center"><b>Ноутбук доживает до конца отключения</b><br>
-<a href="README.md">English</a> · Русский · <a href="README.uk.md">Українська</a></p>
-
 <p align="center">
-<a href="https://github.com/vkardin/blackoutmode/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/vkardin/blackoutmode?label=Windows&logo=windows&logoColor=white"></a>
-<a href="https://vkardin.github.io/blackoutmode/ru/"><img alt="Website" src="https://img.shields.io/badge/site-vkardin.github.io%2Fblackoutmode-222"></a>
-<a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
+<a href="https://github.com/vkardin/blackoutmode/releases/latest"><img src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/button-blackoutmode-download-ru.svg" height="46" alt="Скачать"></a>
+<a href="https://vkardin.github.io/blackoutmode/ru/"><img src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/button-blackoutmode-site-ru.svg" height="46" alt="Сайт"></a>
 </p>
+
+<p align="center">Windows 10 и 11 · бесплатно · MIT<br>
+<a href="README.md">English</a> · <b>Русский</b> · <a href="README.uk.md">Українська</a></p>
+<!-- header:end -->
 
 Небольшая программа в трее Windows. Я написал её, чтобы ноутбук доживал до конца отключения света. Когда пропадает розетка, она сжимает расход, а когда свет возвращается, ставит всё как было. Со временем появились профили для игр, кино и сборки, учёт павербанка, еженедельная уборка и окно, где видно, что происходит. Бесплатно, без регистрации, с ноутбука ничего не уходит.
 
@@ -57,15 +56,6 @@ Windows 10 или 11. Права администратора не обязат�
 
 Сам я пользуюсь ею каждый день на своём Lenovo. Другие ноутбуки пока не проверены. Пожалуйста, [напишите](../../issues/new/choose), что у вас получилось.
 
-## Приватность
-
-BlackoutMode не собирает данных. Настройки, журнал и статистика лежат рядом с exe (или в `%AppData%\BlackoutMode`, если в ту папку нельзя писать). Скачивает программа только график отключений и раз в сутки номер последней версии. Сообщения в Telegram уходят, только если вы настроили своего бота.
-
-## Обратная связь и поддержка
-
-- Идеи и ошибки: [GitHub Issues](../../issues/new/choose)
-- Поддержать проект: [Ko-fi](https://ko-fi.com/vkardin) или [Donatello](https://donatello.to/vkardin)
-
 ## Сборка
 
 Go 1.24 и инструменты LLVM для ресурсов. Три нужные библиотеки лежат в `third_party`, ничего не скачивается:
@@ -87,24 +77,23 @@ sh tools/build.sh
 | [`tools/`](tools) | `build.sh` прогоняет тесты и собирает `dist/BlackoutMode-<версия>.exe` |
 | [`.github/workflows/`](.github/workflows) | `test.yml` запускает тесты и сборку под Windows; `release.yml` публикует релиз, когда в `main` приходит новая версия из `main_windows.go` |
 
+## Приватность
+
+BlackoutMode не собирает данных. Настройки, журнал и статистика лежат рядом с exe (или в `%AppData%\BlackoutMode`, если в ту папку нельзя писать). Скачивает программа только график отключений и раз в сутки номер последней версии. Сообщения в Telegram уходят, только если вы настроили своего бота.
+
+## Обратная связь и поддержка
+
+- Ошибки и идеи: [GitHub Issues](https://github.com/vkardin/blackoutmode/issues)
+- Программа бесплатная. Если она вам помогает, её можно поддержать на [Ko-fi](https://ko-fi.com/vkardin), [Donatello](https://donatello.to/vkardin) или [криптовалютой](https://vkardin.github.io/blackoutmode/ru/#donate). Звезда здесь тоже помогает.
+
 ## Лицензия
 
 [MIT](LICENSE) © vkardin. Шрифты: Geologica и Onest, SIL Open Font License (см. `ui/f`).
 
 <!-- project-family:start -->
+## Другие программы
 
-[**vkardin / tools — каталог всех проектов ↗**](https://vkardin.github.io/)
-## Другие инструменты от vkardin
+<p><a href="https://vkardin.github.io/video-glow/ru/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-video-glow-ru.svg" alt="Video Glow: Мягкий свет вокруг видео в цвет кадра"></a><a href="https://vkardin.github.io/leveler/ru/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-leveler-ru.svg" alt="Leveler: Диалоги слышно, взрывы не оглушают"></a><a href="https://vkardin.github.io/snapt/ru/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-snapt-ru.svg" alt="Snapt: Скриншот одной клавишей, стрелки сразу поверх"></a><a href="https://vkardin.github.io/video-drift/ru/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-video-drift-ru.svg" alt="Video Drift: Видео в окошке поверх всего остального"></a><a href="https://vkardin.github.io/koly/ru/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-koly-ru.svg" alt="Коли Є: Когда выключат и когда включат свет"></a><a href="https://github.com/vkardin/porih"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-porih-ru.svg" alt="Поріг: Маршрут курьера до самой двери, с кодом домофона"></a><a href="https://vkardin.github.io/tukk/ru/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-tukk-ru.svg" alt="Tukk: Встряхнул телефон, загорелся фонарик"></a><a href="https://vkardin.github.io/klokko/ru/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-klokko-ru.svg" alt="Klokko: Спокойные часы, пока телефон заряжается"></a><a href="https://vkardin.github.io/uni-homebot/ru/"><img align="top" width="33.33%" src="https://raw.githubusercontent.com/vkardin/vkardin/main/assets/readme/tile-uni-homebot-ru.svg" alt="UNI: Домашний сервер отвечает в Telegram"></a></p>
 
-| Проект | Описание |
-| --- | --- |
-| **[Video Glow](https://vkardin.github.io/video-glow/)** | Подсветка вокруг видео в цвет кадра. Мягкое свечение, LED-лента и цвет комнаты. [GitHub](https://github.com/vkardin/video-glow) |
-| **[Leveler](https://vkardin.github.io/leveler/)** | Ровная громкость любого видео: диалоги громче, взрывы тише, усиление и скорость. [GitHub](https://github.com/vkardin/leveler) |
-| **[Video Drift](https://vkardin.github.io/video-drift/)** | Видео поверх других окон, субтитры, сохранение позиции и заметки к моментам. [GitHub](https://github.com/vkardin/video-drift) |
-| **[Snapt](https://vkardin.github.io/snapt/)** | Скриншоты, стрелки и подписи. Приложение для Windows, macOS и Linux и расширение браузера. [GitHub](https://github.com/vkardin/snapt) |
-| **[UNI](https://vkardin.github.io/uni-homebot/)** | Домашний сервер в Telegram: приложения, мониторинг, уведомления и мини-приложение. [GitHub](https://github.com/vkardin/uni-homebot) |
-| **[Коли Є](https://vkardin.github.io/koly/ru/)** | Графики отключений света по всем областям Украины: статус сейчас, обратный отсчёт, сегодня и завтра. Приложение для Android и виджет для Windows. [GitHub](https://github.com/vkardin/koly) |
-| **[Tukk](https://vkardin.github.io/tukk/ru/)** | Жесты телефоном для повседневных действий: встряхнуть для фонарика, перевернуть для тишины. Android, в разработке. [GitHub](https://github.com/vkardin/tukk) |
-
-[github.com/vkardin](https://github.com/vkardin) · Независимые инструменты · открытый код
+<p align="center"><a href="https://vkardin.github.io/ru/">Все программы</a> · <a href="https://github.com/vkardin">github.com/vkardin</a></p>
 <!-- project-family:end -->
