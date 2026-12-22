@@ -94,7 +94,7 @@ func (a *app) widgetBars() []widgetBar {
 	pct := a.percent()
 	bars := []widgetBar{{Frac: float64(pct) / 100, Color: BatteryColor(pct)}}
 	if full := float64(a.cfg.PowerbankWh); full > 0 && (a.st.Mode == modeBlackout || a.st.BankKnown) {
-		bars = append(bars, widgetBar{Frac: math.Min(1, a.bankLeft()/full), Color: colorBank})
+		bars = append(bars, widgetBar{Frac: math.Min(1, a.bankLeft()/full), Color: colorOK})
 	}
 	return bars
 }

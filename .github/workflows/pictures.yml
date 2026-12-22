@@ -1,8 +1,6 @@
 name: Pictures
 on:
   workflow_dispatch:
-  push:
-    branches: [battery]
 permissions:
   contents: write
 jobs:

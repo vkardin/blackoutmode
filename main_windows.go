@@ -27,7 +27,7 @@ import (
 const (
 	appName  = "BlackoutMode"
 	appTitle = "Режим отключения"
-	version  = "3.1.0"
+	version  = "3.2.0"
 	wndClass = appName + "Window"
 )
 

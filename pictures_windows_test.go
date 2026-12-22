@@ -35,7 +35,7 @@ func TestPictures(t *testing.T) {
 	}
 	defer func() { onPaint = nil }()
 
-	now := time.Now()
+	now := time.Now().In(kyiv())
 	hm := func(d time.Duration) string { return now.Add(d).Format("15:04") }
 	day := func(d time.Time, iv ...schedInterval) schedDay {
 		return schedDay{Date: d.Format("2006-01-02"), Groups: map[string][]schedInterval{"1.1": iv}}
