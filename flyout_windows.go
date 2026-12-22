@@ -54,9 +54,8 @@ type flyState struct {
 }
 
 var (
-	flyOrange = [3]byte{0xf2, 0xb8, 0x4b}
-	flyBlue   = [3]byte{0x7a, 0xb4, 0xff}
-	flyInk    = [3]byte{0x1a, 0x13, 0x00} // text on the amber button
+	flyOrange = [3]byte{0xf5, 0xc8, 0x42}
+	flyInk    = [3]byte{0x1b, 0x16, 0x06} // text on the yellow
 )
 
 func flyProc(hwnd, msg, wparam, lparam uintptr) uintptr {
@@ -249,33 +248,33 @@ func systemDPI() uintptr {
 
 func (a *app) scaled(v float64) int { return int(v*float64(systemDPI())/96 + 0.5) }
 
-// modeLook is the title of the panel and the colour of its dot.
-func (a *app) modeLook() (string, [3]byte) {
+// modeTitle is the title of the panel.
+func (a *app) modeTitle() string {
 	switch a.st.Mode {
 	case modeBlackout:
 		s := "Без света"
 		if a.track != nil {
 			if a.track.Kind == modeLite {
-				s += " · игра"
+				s += ", игра"
 			} else if a.track.Kind == modeFilm {
-				s += " · кино"
+				s += ", кино"
 			}
 		}
-		return s, flyOrange
+		return s
 	case modeGame:
-		return "Игра", colorLow
+		return "Игра"
 	case modeFilm:
-		return "Кино", flyBlue
+		return "Кино"
 	case modeBuild:
-		return "Сборка", colorOK
+		return "Сборка"
 	case modeCall:
-		return "Созвон", colorOK
+		return "Созвон"
 	case modeQuiet:
-		return "Тишина", colorOK
+		return "Тишина"
 	case modeWork:
-		return "Работа, экономно", colorOK
+		return "Работа, экономно"
 	}
-	return "Обычный режим", colorDim
+	return "Обычный режим"
 }
 
 func (a *app) curProfile() string {
@@ -314,7 +313,7 @@ func (a *app) drawFly(place bool) bool {
 		return false
 	}
 	defer pDeleteDC.Call(dc)
-	fTitle, fBig, fRight := newWFont(dc, sc(14.5), 600), newWFont(dc, sc(34), 600), newWFont(dc, sc(16), 600)
+	fTitle, fBig, fRight := newWFont(dc, sc(18), 600), newWFont(dc, sc(42), 800), newWFont(dc, sc(17), 600)
 	fText, fSmall, fSemi := newWFont(dc, sc(13.5), 400), newWFont(dc, sc(12.5), 400), newWFont(dc, sc(13.5), 600)
 	fTick, fIcon := newWFont(dc, sc(11), 400), wFont{}
 	fIcon = wFont{h: iconFont(sc(15))}
@@ -346,7 +345,7 @@ func (a *app) drawFly(place bool) bool {
 	var items []wItem
 	var shapes []wShape
 	var hits []flyHit
-	white := [3]byte{0xff, 0xff, 0xff}
+	white := wWhite
 	hoverBox := func(id string, x0, y0, x1, y1 int, r float64, base float64) {
 		alpha := base
 		if a.fly.hover == id {
@@ -360,7 +359,7 @@ func (a *app) drawFly(place bool) bool {
 
 	// the header: what mode it is, and the round buttons on the right
 	y := pad
-	title, dot := a.modeLook()
+	title := a.modeTitle()
 	hb := sc(30)
 	icons := []struct{ id, glyph string }{{"open", ""}, {"settings", ""}, {"update", ""}}
 	bx := w - pad + sc(4)
@@ -377,67 +376,78 @@ func (a *app) drawFly(place bool) bool {
 		items = append(items, wItem{f: &fIcon, s: ic.glyph, x: bx + (hb-gw)/2, y: y + hb/2 + sc(7), color: col})
 		bx -= sc(2)
 	}
-	d := scf(8)
-	cy := float64(y + hb/2)
-	shapes = append(shapes, wShape{X0: float64(pad), Y0: cy - d/2, X1: float64(pad) + d, Y1: cy + d/2, Color: dot, A: 1, Circle: true})
-	items = append(items, wItem{f: &fTitle, s: fit(&fTitle, title, bx-pad-sc(20)), x: pad + sc(16), y: y + hb/2 + sc(5), color: white})
-	y += hb + sc(14)
+	items = append(items, wItem{f: &fTitle, s: fit(&fTitle, title, bx-pad-sc(6)), x: pad, y: y + hb/2 + sc(6), color: white})
+	y += hb + sc(10)
 
 	// the battery and the schedule, as on the widget
 	now := time.Now()
 	v := WidgetView(a.widgetInput(), a.schedStatus(), a.schedAhead(widgetAheadHours), now)
-	y += fBig.asc
-	items = append(items, wItem{f: &fBig, s: v.Big, x: pad, y: y, color: white})
-	if v.Right != "" {
-		items = append(items, wItem{f: &fRight, s: v.Right, x: w - pad, y: y, right: true, color: wSoft})
+	// the battery itself: a large cell, lit as far as it is charged, with the
+	// figures on it. The power bank is a thinner cell below.
+	bars := a.widgetBars()
+	cell := sc(96)
+	nub := sc(5)
+	x0, x1 := float64(pad), float64(w-pad-nub-sc(2))
+	split := w
+	shapes = append(shapes, wShape{X0: x0, Y0: float64(y), X1: x1, Y1: float64(y + cell), R: scf(8), Color: colorOut, A: 0.75},
+		wShape{X0: x1 + scf(2), Y0: float64(y) + scf(30), X1: float64(w - pad), Y1: float64(y+cell) - scf(30), R: scf(2), Color: colorOut, A: 0.75})
+	if len(bars) > 0 {
+		lit := x0 + (x1-x0)*math.Max(0, math.Min(1, bars[0].Frac))
+		split = int(lit + 0.5)
+		if lit > x0 {
+			shapes = append(shapes, wShape{X0: x0, Y0: float64(y), X1: x1, Y1: float64(y + cell), R: scf(8), ClipX0: x0 - 1, ClipX1: lit, Color: bars[0].Color, A: 1})
+		}
+	} else {
+		split = pad
 	}
-	y += sc(10)
-	barH, barGap := scf(6), scf(5)
-	for i, b := range a.widgetBars() {
-		y0 := float64(y) + float64(i)*(barH+barGap)
-		x0, x1 := float64(pad), float64(w-pad)
-		shapes = append(shapes, wShape{X0: x0, Y0: y0, X1: x1, Y1: y0 + barH, Color: white, A: 0.10})
-		if f := math.Max(0, math.Min(1, b.Frac)); f > 0 {
-			shapes = append(shapes, wShape{X0: x0, Y0: y0, X1: x0 + (x1-x0)*f, Y1: y0 + barH, Color: b.Color, A: 1})
-		}
-		if i == len(a.widgetBars())-1 {
-			y = int(y0+barH) + 0
-		}
+	on := func(it wItem) { // dark on the lit part, light on the rest
+		it.color, it.split, it.color2 = flyInk, split, white
+		items = append(items, it)
+	}
+	on(wItem{f: &fBig, s: v.Big, x: pad + sc(14), y: y + sc(12) + fBig.asc - sc(4)})
+	if v.Right != "" {
+		on(wItem{f: &fRight, s: v.Right, x: int(x1) - sc(14), y: y + sc(12) + fBig.asc - sc(4), right: true})
 	}
 	if v.Sub != "" {
-		y += sc(8) + fSmall.asc
-		items = append(items, wItem{f: &fSmall, s: fit(&fSmall, v.Sub, inner), x: pad, y: y, color: wGrey})
-		y += fSmall.desc
+		on(wItem{f: &fSmall, s: fit(&fSmall, v.Sub, int(x1-x0)-sc(28)), x: pad + sc(14), y: y + cell - sc(13)})
+	}
+	y += cell
+	if len(bars) > 1 {
+		y += sc(6)
+		for _, b := range bars[1:] {
+			shapes = append(shapes, wShape{X0: x0, Y0: float64(y), X1: x1, Y1: float64(y) + scf(10), R: scf(3), Color: colorOut, A: 0.75})
+			if fr := math.Min(1, b.Frac); fr > 0 {
+				shapes = append(shapes, wShape{X0: x0, Y0: float64(y), X1: x1, Y1: float64(y) + scf(10), R: scf(3), ClipX0: x0 - 1, ClipX1: x0 + (x1-x0)*fr, Color: colorOK, A: 1})
+			}
+			y += sc(10)
+		}
 	}
 	if v.Sched != "" {
 		y += sc(14) + fSemi.asc
-		dd := scf(7)
-		cy := float64(y) - float64(fSemi.asc)*0.36
-		shapes = append(shapes, wShape{X0: float64(pad), Y0: cy - dd/2, X1: float64(pad) + dd, Y1: cy + dd/2, Color: v.SchedColor, A: 1, Circle: true})
 		rw := 0
 		if v.SchedRight != "" {
 			rw = width(&fSmall, v.SchedRight) + sc(10)
 			items = append(items, wItem{f: &fSmall, s: v.SchedRight, x: w - pad, y: y, right: true, color: wGrey})
 		}
-		items = append(items, wItem{f: &fSemi, s: fit(&fSemi, v.Sched, inner-sc(14)-rw), x: pad + sc(14), y: y, color: wSoft})
+		items = append(items, wItem{f: &fSemi, s: fit(&fSemi, v.Sched, inner-rw), x: pad, y: y, color: schedInk(v.SchedColor)})
 		y += fSemi.desc
 		if len(v.Ahead) > 0 {
 			y += sc(8)
 			x0, x1 := float64(pad), float64(w-pad)
-			y0, y1 := float64(y), float64(y+sc(8))
+			y0, y1 := float64(y), float64(y+sc(14))
 			for _, sg := range v.Ahead {
 				c, alpha := white, 0.08
 				switch sg.State {
 				case powerOn:
-					c, alpha = colorOK, 0.5
+					c, alpha = colorOK, 1
 				case powerOff:
 					c, alpha = colorOut, 1
 				case powerMaybe:
-					c, alpha = colorMay, 0.9
+					c, alpha = colorMay, 1
 				}
-				shapes = append(shapes, wShape{X0: x0, Y0: y0, X1: x1, Y1: y1, ClipX0: x0 + (x1-x0)*sg.From, ClipX1: x0 + (x1-x0)*sg.To, Color: c, A: alpha})
+				shapes = append(shapes, wShape{X0: x0, Y0: y0, X1: x1, Y1: y1, R: scf(3), ClipX0: x0 + (x1-x0)*sg.From, ClipX1: x0 + (x1-x0)*sg.To, Color: c, A: alpha})
 			}
-			y += sc(8) + sc(5) + fTick.asc
+			y += sc(14) + sc(5) + fTick.asc
 			items = append(items, wItem{f: &fTick, s: v.Ticks[0], x: pad, y: y, color: wTick},
 				wItem{f: &fTick, s: v.Ticks[1], x: w / 2, y: y, mid: true, color: wTick},
 				wItem{f: &fTick, s: v.Ticks[2], x: w - pad, y: y, right: true, color: wTick})
@@ -456,19 +466,19 @@ func (a *app) drawFly(place bool) bool {
 
 	// the main button
 	y += sc(16)
-	bh := sc(40)
+	bh := sc(42)
 	label, fill, ink, base := "Включить режим без света", flyOrange, flyInk, 1.0
 	if a.st.Mode == modeBlackout {
-		label, fill, ink, base = "Выключить режим без света", white, white, 0.08
+		label, fill, ink, base = "Выключить режим без света", white, white, 0.10
 	}
 	if a.fly.hover == "toggle" {
 		if base == 1 {
-			fill = [3]byte{0xf7, 0xc8, 0x6a}
+			fill = [3]byte{0xff, 0xd8, 0x66}
 		} else {
 			base += 0.06
 		}
 	}
-	shapes = append(shapes, wShape{X0: float64(pad), Y0: float64(y), X1: float64(w - pad), Y1: float64(y + bh), R: scf(10), Color: fill, A: base})
+	shapes = append(shapes, wShape{X0: float64(pad), Y0: float64(y), X1: float64(w - pad), Y1: float64(y + bh), R: scf(8), Color: fill, A: base})
 	hits = append(hits, flyHit{"toggle", pad, y, w - pad, y + bh})
 	items = append(items, wItem{f: &fSemi, s: label, x: w / 2, y: y + bh/2 + sc(5), mid: true, color: ink})
 	y += bh
@@ -479,7 +489,7 @@ func (a *app) drawFly(place bool) bool {
 		items = append(items, wItem{f: &fSmall, s: "Профиль", x: pad, y: y, color: wTick})
 		y += fSmall.desc + sc(6)
 		cur := a.curProfile()
-		cols, gap, ch := 3, sc(6), sc(30)
+		cols, gap, ch := 3, sc(6), sc(34)
 		cw := (inner - gap*(cols-1)) / cols
 		profs := a.shownProfiles()
 		for i, p := range profs {
@@ -488,12 +498,11 @@ func (a *app) drawFly(place bool) bool {
 			id := "prof:" + p[0]
 			col := wSoft
 			if p[0] == cur {
-				shapes = append(shapes, wShape{X0: float64(cx0), Y0: float64(cy0), X1: float64(cx0 + cw), Y1: float64(cy0 + ch), R: scf(8), Color: flyOrange, A: 0.14})
-				shapes = append(shapes, wShape{X0: float64(cx0), Y0: float64(cy0), X1: float64(cx0 + cw), Y1: float64(cy0 + ch), R: scf(8), Color: flyOrange, A: 0.9, Stroke: scf(1.2)})
-				col = flyOrange
+				shapes = append(shapes, wShape{X0: float64(cx0), Y0: float64(cy0), X1: float64(cx0 + cw), Y1: float64(cy0 + ch), R: scf(8), Color: flyOrange, A: 1})
+				col = flyInk
 				hits = append(hits, flyHit{id, cx0, cy0, cx0 + cw, cy0 + ch})
 			} else {
-				hoverBox(id, cx0, cy0, cx0+cw, cy0+ch, scf(8), 0.05)
+				hoverBox(id, cx0, cy0, cx0+cw, cy0+ch, scf(8), 0.08)
 			}
 			items = append(items, wItem{f: &fText, s: p[1], x: cx0 + cw/2, y: cy0 + ch/2 + sc(5), mid: true, color: col})
 		}
@@ -515,7 +524,7 @@ func (a *app) drawFly(place bool) bool {
 			draw = avg
 		}
 		if draw > 1 && a.st.Mode != modeGame {
-			s += " · ≈" + FmtDur(left/(draw*BankFactor(a.st.BankFactor)))
+			s += ", ≈" + FmtDur(left/(draw*BankFactor(a.st.BankFactor)))
 		}
 		lines = append(lines, line{"bank", s, "Уточнить", flyOrange})
 	}
@@ -536,7 +545,7 @@ func (a *app) drawFly(place bool) bool {
 		lines = append(lines, line{"", a.gpuLine(), "", wGrey})
 	}
 	for i, h := range a.flyHogs() {
-		lines = append(lines, line{fmt.Sprintf("hog:%d", i), fmt.Sprintf("%s · %.0f%% процессора", h.Exe, h.CPU), "Завершить", colorLow})
+		lines = append(lines, line{fmt.Sprintf("hog:%d", i), fmt.Sprintf("%s, %.0f%% процессора", h.Exe, h.CPU), "Завершить", colorLow})
 	}
 	if len(lines) > 0 {
 		y += sc(10)
@@ -617,8 +626,8 @@ func (a *app) drawFly(place bool) bool {
 	if alpha < 255 {
 		pos.Y += int32((1 - float64(alpha)/255) * float64(sc(10)))
 	}
-	scene := widgetScene{Radius: scf(14), BgA: 0.97, Shapes: append([]wShape{{X0: 0, Y0: 0, X1: float64(w), Y1: float64(h),
-		R: scf(14), Color: white, A: 0.10, Stroke: scf(1)}}, shapes...)}
+	scene := widgetScene{Radius: scf(10), BgA: 1, Shapes: append([]wShape{{X0: 0, Y0: 0, X1: float64(w), Y1: float64(h),
+		R: scf(10), Color: white, A: 0.14, Stroke: scf(1)}}, shapes...)}
 	return paintLayered(a.fly.hwnd, dc, w, h, items, width, scene, pos, alpha, a)
 }
 
@@ -696,6 +705,9 @@ func (a *app) askKillHog(h hog) {
 	a.refresh()
 }
 
+// onPaint, set by a test, gets every finished picture.
+var onPaint func(px []byte, w, h int)
+
 // paintLayered draws the text items into a picture, finishes it with the
 // scene and puts it into a layered window.
 func paintLayered(hwnd, dc uintptr, w, h int, items []wItem, width func(*wFont, string) int, scene widgetScene,
@@ -728,11 +740,14 @@ func paintLayered(hwnd, dc uintptr, w, h int, items []wItem, width func(*wFont, 
 			x -= tw / 2
 		}
 		textOut(dc, x, it.y, it.s)
-		texts = append(texts, wText{X0: x - 2, Y0: it.y - it.f.asc - 2, X1: x + tw + 2, Y1: it.y + it.f.desc + 2, Color: it.color})
+		texts = append(texts, wText{X0: x - 2, Y0: it.y - it.f.asc - 2, X1: x + tw + 2, Y1: it.y + it.f.desc + 2, Color: it.color, Split: it.split, Color2: it.color2})
 	}
 	pGdiFlush.Call()
 	scene.Texts = texts
 	ComposeScene(unsafe.Slice((*byte)(bits), w*h*4), w, h, scene)
+	if onPaint != nil {
+		onPaint(unsafe.Slice((*byte)(bits), w*h*4), w, h)
+	}
 
 	size := point{int32(w), int32(h)}
 	var src point

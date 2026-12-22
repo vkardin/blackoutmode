@@ -3,8 +3,10 @@
 package main
 
 import (
+	"embed"
 	"fmt"
 	"math"
+	"sync"
 	"syscall"
 	"time"
 	"unicode/utf16"
@@ -128,9 +130,19 @@ func (a *app) updateWidget() {
 	pSetWindowPos.Call(a.widget, ^uintptr(0), 0, 0, 0, 0, 0x0001|0x0002|0x0010)
 }
 
+// makeFont gives Onest, and Geologica for the headings (weight 600 and up).
+// The regular face of the built-in Geologica is its SemiBold.
 func makeFont(px int, weight int) uintptr {
-	h, _, _ := pCreateFont.Call(uintptr(uint32(int32(-px))), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0, 4, 0,
-		uintptr(unsafe.Pointer(u16("Segoe UI"))))
+	loadFonts()
+	face := "Onest"
+	if weight >= 600 {
+		face, weight = "Geologica", weight-200
+		if weight > 400 {
+			weight = 700
+		}
+	}
+	h, _, _ := pCreateFont.Call(uintptr(uint32(int32(-px))), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0, 5, 0,
+		uintptr(unsafe.Pointer(u16(face))))
 	return h
 }
 
@@ -151,6 +163,23 @@ func textOut(dc uintptr, x, y int, s string) {
 	}
 	pTextOut.Call(dc, uintptr(x), uintptr(y), uintptr(unsafe.Pointer(&u[0])), uintptr(len(u)))
 }
+
+// The fonts of the window, built in: they only live inside this process.
+//
+//go:embed res/fonts/*.ttf
+var fontFiles embed.FS
+
+var pAddFontMem = gdi32.NewProc("AddFontMemResourceEx")
+
+var loadFonts = sync.OnceFunc(func() {
+	files, _ := fontFiles.ReadDir("res/fonts")
+	for _, f := range files {
+		if b, err := fontFiles.ReadFile("res/fonts/" + f.Name()); err == nil && len(b) > 0 {
+			var n uint32
+			pAddFontMem.Call(uintptr(unsafe.Pointer(&b[0])), uintptr(len(b)), 0, uintptr(unsafe.Pointer(&n)))
+		}
+	}
+})
 
 // wFont is one font of the widget with its ascent and descent, in pixels.
 type wFont struct {
@@ -174,20 +203,30 @@ func newWFont(dc uintptr, px, weight int) wFont {
 
 // wItem is one piece of text placed on the baseline.
 type wItem struct {
-	f     *wFont
-	s     string
-	x, y  int // y is the baseline
-	right bool
-	mid   bool
-	color [3]byte
+	f      *wFont
+	s      string
+	x, y   int // y is the baseline
+	right  bool
+	mid    bool
+	color  [3]byte
+	split  int // from this column on the text is in color2
+	color2 [3]byte
 }
 
 var (
-	wWhite = [3]byte{0xff, 0xff, 0xff}
-	wSoft  = [3]byte{0xe2, 0xe2, 0xe2}
-	wGrey  = [3]byte{0xbc, 0xbc, 0xbc}
-	wTick  = [3]byte{0xa6, 0xa6, 0xa6}
+	wWhite = [3]byte{0xff, 0xf5, 0xd6}
+	wSoft  = [3]byte{0xf3, 0xe9, 0xca}
+	wGrey  = [3]byte{0xcf, 0xc5, 0xa1}
+	wTick  = [3]byte{0xb9, 0xaf, 0x8c}
 )
+
+// schedInk is the colour of the schedule line: plain while all is well.
+func schedInk(c [3]byte) [3]byte {
+	if c == colorOK {
+		return wWhite
+	}
+	return c
+}
 
 func (a *app) drawWidget(v widgetView, bars []widgetBar) bool {
 	dpi := systemDPI()
@@ -229,7 +268,6 @@ func (a *app) drawWidget(v widgetView, bars []widgetBar) bool {
 	}
 
 	padX, padY := sc(15), sc(10)
-	dot := sc(8) // the status dot before the schedule line, with its gap
 	inner := sc(226)
 	if w := width(&fBig, v.Big) + sc(14) + width(&fRight, v.Right); w > inner {
 		inner = w
@@ -238,7 +276,7 @@ func (a *app) drawWidget(v widgetView, bars []widgetBar) bool {
 		inner = w
 	}
 	if v.Sched != "" {
-		if w := dot + sc(6) + width(&fSched, v.Sched) + sc(12) + width(&fSub, v.SchedRight); w > inner {
+		if w := width(&fSched, v.Sched) + sc(12) + width(&fSub, v.SchedRight); w > inner {
 			inner = w
 		}
 	}
@@ -253,13 +291,13 @@ func (a *app) drawWidget(v widgetView, bars []widgetBar) bool {
 		items = append(items, wItem{f: &fRight, s: v.Right, x: w - padX, y: y, right: true, color: wSoft})
 	}
 	y += sc(9)
-	barH, barGap := float64(sc(5)), float64(sc(4))
+	barH, barGap := float64(sc(8)), float64(sc(4))
 	for i, b := range bars {
 		y0 := float64(y) + float64(i)*(barH+barGap)
 		x0, x1 := float64(padX), float64(w-padX)
-		shapes = append(shapes, wShape{X0: x0, Y0: y0, X1: x1, Y1: y0 + barH, Color: wWhite, A: 0.18})
+		shapes = append(shapes, wShape{X0: x0, Y0: y0, X1: x1, Y1: y0 + barH, R: 1.5, Color: wWhite, A: 0.18})
 		if f := math.Max(0, math.Min(1, b.Frac)); f > 0 {
-			shapes = append(shapes, wShape{X0: x0, Y0: y0, X1: x0 + (x1-x0)*f, Y1: y0 + barH, Color: b.Color, A: 1})
+			shapes = append(shapes, wShape{X0: x0, Y0: y0, X1: x0 + (x1-x0)*f, Y1: y0 + barH, R: 1.5, Color: b.Color, A: 1})
 		}
 	}
 	if len(bars) > 0 {
@@ -272,10 +310,7 @@ func (a *app) drawWidget(v widgetView, bars []widgetBar) bool {
 	}
 	if v.Sched != "" {
 		y += sc(11) + fSched.asc
-		d := float64(dot)
-		cy := float64(y) - float64(fSched.asc)*0.36
-		shapes = append(shapes, wShape{X0: float64(padX), Y0: cy - d/2, X1: float64(padX) + d, Y1: cy + d/2, Color: v.SchedColor, A: 1, Circle: true})
-		items = append(items, wItem{f: &fSched, s: v.Sched, x: padX + dot + sc(6), y: y, color: wSoft})
+		items = append(items, wItem{f: &fSched, s: v.Sched, x: padX, y: y, color: schedInk(v.SchedColor)})
 		if v.SchedRight != "" {
 			items = append(items, wItem{f: &fSub, s: v.SchedRight, x: w - padX, y: y, right: true, color: wGrey})
 		}
@@ -288,13 +323,13 @@ func (a *app) drawWidget(v widgetView, bars []widgetBar) bool {
 				c, alpha := wWhite, 0.10 // not published yet
 				switch sg.State {
 				case powerOn:
-					c, alpha = colorOK, 0.55
+					c, alpha = colorOK, 1
 				case powerOff:
 					c, alpha = colorOut, 1
 				case powerMaybe:
-					c, alpha = colorMay, 0.9
+					c, alpha = colorMay, 1
 				}
-				shapes = append(shapes, wShape{X0: x0, Y0: y0, X1: x1, Y1: y1, ClipX0: x0 + (x1-x0)*sg.From, ClipX1: x0 + (x1-x0)*sg.To, Color: c, A: alpha})
+				shapes = append(shapes, wShape{X0: x0, Y0: y0, X1: x1, Y1: y1, R: 1.5, ClipX0: x0 + (x1-x0)*sg.From, ClipX1: x0 + (x1-x0)*sg.To, Color: c, A: alpha})
 			}
 			y += sc(7) + sc(5) + fTick.asc
 			items = append(items, wItem{f: &fTick, s: v.Ticks[0], x: padX, y: y, color: wTick},
@@ -324,6 +359,6 @@ func (a *app) drawWidget(v widgetView, bars []widgetBar) bool {
 		pos.Y = wa.Bottom - mg - int32(h)
 	}
 	return paintLayered(a.widget, dc, w, h, items, width, widgetScene{
-		Radius: float64(sc(12)), BgA: WidgetBgAlpha(a.cfg.WidgetOpacity), Halo: float64(sc(2.5)),
+		Radius: float64(sc(8)), BgA: WidgetBgAlpha(a.cfg.WidgetOpacity), Halo: float64(sc(2.5)),
 		Shapes: shapes}, pos, 255, a)
 }

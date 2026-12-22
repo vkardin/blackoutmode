@@ -192,14 +192,14 @@ func TestWidgetView(t *testing.T) {
 		big, right, sub string
 	}{
 		{widgetInput{}, "—", "", "батарея не найдена"},
-		{widgetInput{BatOK: true, Percent: 78, AvgW: 10, RemainWh: 50}, "78%", "5 ч 00 мин", "от батареи · 10.0 Вт"},
-		{widgetInput{BatOK: true, Percent: 78, AvgW: 25, EtaW: 10, RemainWh: 50}, "78%", "5 ч 00 мин", "от батареи · 25.0 Вт"},
-		{widgetInput{BatOK: true, Percent: 78, LastW: 20, RemainWh: 50}, "78%", "≈2 ч 30 мин", "от батареи · замеряю расход"},
-		{widgetInput{BatOK: true, Percent: 78}, "78%", "", "от батареи · замеряю расход"},
+		{widgetInput{BatOK: true, Percent: 78, AvgW: 10, RemainWh: 50}, "78%", "5 ч 00 мин", "от батареи, 10.0 Вт"},
+		{widgetInput{BatOK: true, Percent: 78, AvgW: 25, EtaW: 10, RemainWh: 50}, "78%", "5 ч 00 мин", "от батареи, 25.0 Вт"},
+		{widgetInput{BatOK: true, Percent: 78, LastW: 20, RemainWh: 50}, "78%", "≈2 ч 30 мин", "от батареи, замеряю расход"},
+		{widgetInput{BatOK: true, Percent: 78}, "78%", "", "от батареи, замеряю расход"},
 		{widgetInput{BatOK: true, Percent: 60, OnAC: true, Charging: true, RateW: 45}, "60%", "зарядка", "+45 Вт в батарею"},
 		{widgetInput{BatOK: true, Percent: 80, OnAC: true}, "80%", "от сети", ""},
 		{widgetInput{BatOK: true, Percent: 80, OnAC: true, Blackout: true, LastW: 10, RemainWh: 50, BankWh: 100},
-			"80%", "≈15 ч 00 мин", "павербанк ≈10 ч 00 мин · батарея ≈5 ч 00 мин"},
+			"80%", "≈15 ч 00 мин", "павербанк ≈10 ч 00 мин, батарея ≈5 ч 00 мин"},
 	}
 	for _, c := range cases {
 		v := WidgetView(c.in, schedStatus{}, nil, now)
@@ -623,10 +623,10 @@ func TestComposeScene(t *testing.T) {
 	if bg, halo := at(100, 10)[3], at(42, 25)[3]; halo <= bg+40 {
 		t.Errorf("the shadow around the text must stand out: panel %d, shadow %d", bg, halo)
 	}
-	if c := at(60, 52); c != [4]byte{0x63, 0xd3, 0x91, 255} {
+	if c := at(60, 52); c != [4]byte{0xf5, 0xc8, 0x42, 255} {
 		t.Errorf("bar: %v", c)
 	}
-	if c := at(120, 63); c[0] != 0xf2 || c[3] != 255 {
+	if c := at(120, 63); c[0] != 0x4f || c[3] != 255 {
 		t.Errorf("clipped segment: %v", c)
 	}
 	if c := at(60, 63); c[3] > 40 {

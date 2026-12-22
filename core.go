@@ -175,17 +175,17 @@ func WidgetView(in widgetInput, st schedStatus, ahead []aheadSeg, now time.Time)
 				eta = in.EtaW
 			}
 			v.Right = FmtDur(in.RemainWh / eta)
-			v.Sub = fmt.Sprintf("от батареи · %.1f Вт", in.AvgW)
+			v.Sub = fmt.Sprintf("от батареи, %.1f Вт", in.AvgW)
 		case in.LastW > 1:
 			v.Right = "≈" + FmtDur(in.RemainWh/in.LastW)
-			v.Sub = "от батареи · замеряю расход"
+			v.Sub = "от батареи, замеряю расход"
 		default:
-			v.Sub = "от батареи · замеряю расход"
+			v.Sub = "от батареи, замеряю расход"
 		}
 	case in.Blackout && in.LastW > 1:
 		v.Big = fmt.Sprintf("%d%%", in.Percent)
 		v.Right = "≈" + FmtDur((in.RemainWh+in.BankWh)/in.LastW)
-		v.Sub = "павербанк ≈" + FmtDur(in.BankWh/in.LastW) + " · батарея ≈" + FmtDur(in.RemainWh/in.LastW)
+		v.Sub = "павербанк ≈" + FmtDur(in.BankWh/in.LastW) + ", батарея ≈" + FmtDur(in.RemainWh/in.LastW)
 	case in.Charging && in.RateW > 0.5:
 		v.Big, v.Right = fmt.Sprintf("%d%%", in.Percent), "зарядка"
 		v.Sub = fmt.Sprintf("+%.0f Вт в батарею", in.RateW)
@@ -418,15 +418,15 @@ type widgetBar struct {
 }
 
 var (
-	colorOK   = [3]byte{0x63, 0xd3, 0x91}
-	colorBank = [3]byte{0xf2, 0xb8, 0x4b}
-	colorLow  = [3]byte{0xff, 0x8f, 0x7a}
-	colorDim  = [3]byte{0x9a, 0x9a, 0x9a}
-	colorOut  = [3]byte{0xf2, 0x8b, 0x3c} // an outage on the timeline
-	colorMay  = [3]byte{0xc9, 0xa8, 0x55} // a possible outage
+	colorOK   = [3]byte{0xf5, 0xc8, 0x42} // charge and light are one yellow, as in the window
+	colorBank = [3]byte{0xff, 0xa6, 0x3d}
+	colorLow  = [3]byte{0xff, 0x9a, 0x80}
+	colorDim  = [3]byte{0xb9, 0xaf, 0x8c}
+	colorOut  = [3]byte{0x4f, 0x44, 0x22} // an outage on the timeline: the light is off there
+	colorMay  = [3]byte{0x9a, 0x80, 0x34} // a possible outage
 )
 
-// BatteryColor is green, amber from 30% down and red from 10% down.
+// BatteryColor is yellow, amber from 30% down and red from 10% down.
 func BatteryColor(pct int) [3]byte {
 	switch {
 	case pct <= 10:
@@ -466,10 +466,14 @@ type wShape struct {
 	Stroke         float64 // only an outline of this width
 }
 
-// wText gives the text inside a box its colour. Text outside every box is white.
+// wText gives the text inside a box its colour. Text outside every box is
+// white. From the column Split on, when it is set, the text takes Color2: a
+// word can lie half on the charged part of the battery.
 type wText struct {
 	X0, Y0, X1, Y1 int
 	Color          [3]byte
+	Split          int
+	Color2         [3]byte
 }
 
 // widgetScene is everything drawn around the text of the widget.
@@ -552,7 +556,7 @@ func ComposeScene(px []byte, w, h int, sc widgetScene) {
 		}
 	}
 	shadowA := 0.25 + 0.5*(1-sc.BgA)
-	bg := [3]float64{0x15, 0x18, 0x1c} // R, G, B
+	bg := [3]float64{0x1b, 0x16, 0x06} // R, G, B
 	fw, fh := float64(w), float64(h)
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {
@@ -584,7 +588,11 @@ func ComposeScene(px []byte, w, h int, sc widgetScene) {
 				tc := [3]float64{255, 255, 255}
 				for _, t := range sc.Texts {
 					if x >= t.X0 && x < t.X1 && y >= t.Y0 && y < t.Y1 {
-						tc = [3]float64{float64(t.Color[0]), float64(t.Color[1]), float64(t.Color[2])}
+						c := t.Color
+						if t.Split != 0 && x >= t.Split {
+							c = t.Color2
+						}
+						tc = [3]float64{float64(c[0]), float64(c[1]), float64(c[2])}
 						break
 					}
 				}

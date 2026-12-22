@@ -22,21 +22,21 @@ func inPoly(x, y float64, p [][2]float64) bool {
 }
 
 // RenderIcon draws the tray badge: a rounded square with the bolt.
-// kind: 0 idle (slate, white bolt), 1 blackout mode (amber, dark bolt),
-// 2 game mode (coral), 3 film mode (blue).
+// kind: 0 idle (dim, light bolt), 1 blackout mode (yellow, dark bolt),
+// 2 game mode (coral), 3 film mode (cream).
 // Returns size*size premultiplied BGRA pixels, top-down.
 func RenderIcon(size int, kind int) []byte {
 	const ss = 4
-	top, bottom := [3]float64{0x4a, 0x52, 0x5c}, [3]float64{0x3a, 0x41, 0x4a} // R,G,B
-	fg := [3]float64{255, 255, 255}
+	bg := [3]float64{0x5a, 0x4e, 0x26} // R,G,B
+	fg := [3]float64{0xff, 0xf5, 0xd6}
+	dark := [3]float64{0x1b, 0x16, 0x06}
 	switch kind {
 	case 1:
-		top, bottom = [3]float64{0xff, 0xd9, 0x78}, [3]float64{0xf2, 0xa5, 0x31}
-		fg = [3]float64{0x1a, 0x13, 0x00}
+		bg, fg = [3]float64{0xf5, 0xc8, 0x42}, dark
 	case 2:
-		top, bottom = [3]float64{0xff, 0x8f, 0x6b}, [3]float64{0xf0, 0x5a, 0x3c}
+		bg, fg = [3]float64{0xff, 0x9a, 0x80}, dark
 	case 3:
-		top, bottom = [3]float64{0x6f, 0xb0, 0xff}, [3]float64{0x2f, 0x7c, 0xf0}
+		bg, fg = [3]float64{0xff, 0xf5, 0xd6}, dark
 	}
 	const radius = 0.26 // of the side
 	out := make([]byte, size*size*4)
@@ -53,7 +53,7 @@ func RenderIcon(size int, kind int) []byte {
 					if math.Hypot(dx, dy) > radius {
 						continue
 					}
-					c := [3]float64{top[0] + (bottom[0]-top[0])*y, top[1] + (bottom[1]-top[1])*y, top[2] + (bottom[2]-top[2])*y}
+					c := bg
 					if inPoly(x, y, boltPoly) {
 						c = fg
 					}

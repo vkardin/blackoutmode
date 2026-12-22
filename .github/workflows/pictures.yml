@@ -1,0 +1,25 @@
+name: Pictures
+on:
+  workflow_dispatch:
+  push:
+    branches: [battery]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version: "1.24", cache: false}
+      - run: go test -run Pictures -v .
+        env: {BM_PICTURES: shots}
+      - shell: bash
+        run: |
+          mkdir pub && cp -r shots pub/ && cd pub
+          git init -q -b smoke
+          git config user.name "vKardin"
+          git config user.email "63503018+vkardin@users.noreply.github.com"
+          git add -A && git commit -qm "Pictures ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" smoke

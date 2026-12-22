@@ -2088,14 +2088,14 @@ func (a *app) statusLines() (string, string) {
 	if a.bat.AcOnLine == 0 {
 		if avg, ok := a.avgDraw(); ok {
 			left := float64(a.bat.RemainingCapacity) / 1000 / a.etaDraw()
-			l1 = fmt.Sprintf("%.1f Вт · от батареи · %d%% · ≈%s", avg, pct, FmtDur(left))
+			l1 = fmt.Sprintf("%.1f Вт от батареи, %d%%, ≈%s", avg, pct, FmtDur(left))
 		} else {
-			l1 = fmt.Sprintf("От батареи · %d%% · замеряю расход…", pct)
+			l1 = fmt.Sprintf("От батареи, %d%%, замеряю расход…", pct)
 		}
 	} else if a.bat.Charging != 0 && rate > 0.5 {
-		l1 = fmt.Sprintf("Внешнее питание · %d%% · зарядка батареи +%.0f Вт", pct, rate)
+		l1 = fmt.Sprintf("Внешнее питание, %d%%, зарядка батареи +%.0f Вт", pct, rate)
 	} else {
-		l1 = fmt.Sprintf("Внешнее питание · %d%% · батарея не заряжается", pct)
+		l1 = fmt.Sprintf("Внешнее питание, %d%%, батарея не заряжается", pct)
 	}
 	l2 := ""
 	draw := a.lastDraw()

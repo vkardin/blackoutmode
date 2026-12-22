@@ -116,7 +116,7 @@ func (a *app) headphones() string {
 		return ""
 	}
 	if bat >= 0 {
-		return fmt.Sprintf("%s · %d%%", name, bat)
+		return fmt.Sprintf("%s, %d%%", name, bat)
 	}
 	return name
 }
