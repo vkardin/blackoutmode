@@ -14,8 +14,8 @@
 @font-face{font-family:Onest;font-weight:400;src:url(f/onest-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Onest;font-weight:500;src:url(f/onest-cyrillic-500-normal.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:Onest;font-weight:500;src:url(f/onest-latin-500-normal.woff2) format("woff2")}
-:root{--r:14px;--bg:#0d0f11;--panel:#121518;--card:#181c20;--card2:#1e2328;--line:#2a3036;--txt:#eceef0;--sec:#aab1b9;--mut:#8f979f;--ok:#63d391;--acc:#f2b84b;--on:#1a1300;--maybe:#5a4a25;--bad:#ff8f7a}
-:root.light{--card2:#f3f1ec;--bg:#f6f5f2;--panel:#eeece7;--card:#ffffff;--line:#d9d6cf;--txt:#17191b;--sec:#50565c;--mut:#666c72;--ok:#1d7a45;--acc:#b9770a;--on:#ffffff;--maybe:#ecd9a8;--bad:#b3261e}
+:root{--r:8px;--bg:#1b1606;--panel:#1b1606;--card:#2b2510;--card2:#342d16;--line:#40381d;--txt:#fff5d6;--sec:#d5cba8;--mut:#b9af8c;--ok:#f5c842;--acc:#f5c842;--on:#1b1606;--maybe:#a5882e;--gone:#3b3218;--bad:#ff9a80}
+:root.light{--bg:#fffaf0;--panel:#fffaf0;--card:#f4ecd4;--card2:#ebe1c3;--line:#ddd2b0;--txt:#1b1606;--sec:#4c4427;--mut:#645b3b;--ok:#1b1606;--acc:#1b1606;--on:#f5c842;--maybe:#8d7a34;--gone:#d9cda6;--bad:#a8281a}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--txt);font:14px/1.4 Onest,"Segoe UI Variable","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
@@ -120,51 +120,61 @@ input[type=checkbox]{width:17px;height:17px;accent-color:var(--acc)}
 .p3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .p3 .btn{padding:0 6px}
 .link{background:none;border:0;color:var(--sec);cursor:pointer;min-height:30px;text-decoration:underline;margin-top:auto;font-size:13px}
-/* 3.0 */
-body{background:radial-gradient(1200px 600px at 85% -10%,color-mix(in srgb,var(--acc) 7%,transparent),transparent 60%),var(--bg);background-attachment:fixed}
-nav{background:color-mix(in srgb,var(--panel) 85%,transparent);border-right:1px solid color-mix(in srgb,var(--line) 60%,transparent);padding:14px 10px;gap:3px}
-.brand{padding:6px 10px 16px;font-size:15px}
-nav .nv{min-height:38px;border-radius:10px;position:relative;transition:background .15s,color .15s}
-nav .nv:hover{background:color-mix(in srgb,var(--txt) 5%,transparent)}
-nav .nv.on{background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--txt)}
-nav .nv.on::before{content:'';position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--acc)}
-nav .nv.on svg{color:var(--acc)}
-main{padding:26px 30px 30px}
-.wrap{gap:20px}
-section{background:var(--card);border:1px solid color-mix(in srgb,var(--line) 55%,transparent);border-radius:var(--r);padding:14px 16px}
-section .lab{font:500 12px/1.3 Onest,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);margin-bottom:8px}
-section section{background:none;border:0;padding:0}
-.g2>section,.g3>section{margin:0}
-.metric{background:var(--card);border:1px solid color-mix(in srgb,var(--line) 55%,transparent);border-radius:var(--r);padding:14px 16px}
-.metric .v{font-size:24px}
-.row{border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
-.btn{min-height:36px;padding:0 16px;border-radius:10px;transition:background .15s,border-color .15s,transform .08s}
-.btn:active{transform:scale(.98)}
-.btn.pri{box-shadow:0 6px 20px -8px color-mix(in srgb,var(--acc) 70%,transparent)}
-.btn.pri:hover{filter:brightness(1.06)}
-input[type=text],input[type=number],select{min-height:34px;border-radius:10px;background:var(--card2)}
-.sw{width:42px;height:24px;border-radius:12px;transition:background .15s}
-.sw span{width:18px;height:18px;border-radius:9px;transition:left .15s}
-.sw[aria-checked=true] span{left:21px}
-.bar{height:8px;border-radius:4px;background:color-mix(in srgb,var(--txt) 8%,transparent)}
-.day div{height:18px;border-radius:6px;background:color-mix(in srgb,var(--txt) 7%,transparent)}
-.note{background:var(--card);border-color:color-mix(in srgb,var(--acc) 35%,var(--line));border-radius:var(--r);padding:12px 16px}
-.hero{position:relative;overflow:hidden;background:linear-gradient(160deg,var(--card2),var(--card));border:1px solid color-mix(in srgb,var(--line) 60%,transparent);border-radius:18px;padding:18px 20px 20px;display:grid;gap:14px}
-.hero.hot{border-color:color-mix(in srgb,var(--acc) 45%,transparent);background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 10%,var(--card2)),var(--card))}
-.hero .mode{display:flex;align-items:center;gap:10px;font:500 20px/1.2 Geologica,sans-serif}
-.hero .mode i{width:10px;height:10px;border-radius:5px;background:var(--mut)}
-.hero.hot .mode i{background:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 22%,transparent)}
-.hero .big{display:flex;align-items:baseline;gap:14px}
-.hero .big b{font:500 52px/1 Geologica,sans-serif;letter-spacing:-.02em}
-.hero .big span{font:500 18px Geologica,sans-serif;color:var(--sec)}
-.lasts{font-size:13px;color:var(--ok)}.lasts.bad{color:var(--acc)}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.row.col{flex-direction:column;align-items:flex-start;gap:8px;padding:10px 0}
-.tg{min-height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:none;cursor:pointer;font-size:12px;color:var(--sec)}
-.tg.on{border-color:var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
-#toast{border-radius:14px;box-shadow:0 12px 32px -12px #000a}
-.wz section{background:none;border:0;padding:0}
-section .box{background:none;padding:0;border-radius:0}
+/* Two colours: the dark ground and the lamp. The top block lights up only while the program is saving power. */
+@font-face{font-family:Geologica;font-weight:700;src:url(f/geologica-cyrillic-700-normal.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Geologica;font-weight:700;src:url(f/geologica-latin-700-normal.woff2) format("woff2")}
+body{background:var(--bg)}
+nav{padding:16px 10px;gap:1px}
+.brand{padding:4px 12px 22px;font:700 17px Geologica,sans-serif;letter-spacing:-.035em}
+.brand svg{display:none}
+nav .nv{min-height:38px;padding:0 12px;border-radius:8px}
+nav .nv svg{display:none}
+nav .nv.on{background:var(--card);color:var(--txt);font-weight:500}
+main{padding:0 0 30px}
+.wrap{max-width:none;gap:0}
+.wrap>*{margin-inline:28px}
+.wrap>:first-child:not(.hero){padding-top:28px}
+.wrap>*+*{margin-top:26px}
+h1{font:700 28px/1.1 Geologica,sans-serif;letter-spacing:-.04em}
+section .lab{font:700 17px/1.2 Geologica,sans-serif;letter-spacing:-.03em;color:var(--txt);margin-bottom:10px}
+.metric{background:none;padding:0;border-radius:0}
+.metric .l{font-size:14px;color:var(--sec)}
+.metric .v{font:700 27px/1.15 Geologica,sans-serif;letter-spacing:-.04em;margin-top:3px}
+.metric .n{font-size:13px}
+.g3{gap:24px}.g2{gap:34px 40px}
+.btn{min-height:38px;padding:0 15px;border:0;border-radius:8px;background:var(--card)}
+.btn:hover{background:var(--card2)}
+.btn.pri,.btn.pri:hover{background:var(--acc);color:var(--on);font-weight:500}
+.btn.sm{min-height:32px}
+input[type=text],input[type=number],select{min-height:36px;border:0;background-color:var(--card)}
+.pill{border:0;padding:0;border-radius:0;font-size:14px;color:inherit}
+.tiny{border:0;background:var(--card);border-radius:6px;padding:3px 9px;color:var(--txt)}
+.bar{height:14px;border-radius:2px;background:var(--card)}
+.day div{height:26px;border-radius:2px;background:var(--card)}
+.day u{box-shadow:0 0 0 2px var(--bg)}
+.legend i{border-radius:2px}
+.hb div{height:12px;border-radius:2px}
+.chart{padding:0;background:none}
+.note,.wz{border:0;background:var(--card);border-radius:8px}
+.tg{border:0;background:var(--card);border-radius:6px;min-height:32px;color:var(--txt)}
+.tg.on{background:var(--acc);color:var(--on)}
+.cap i{border-radius:1px}
+#toast{border:0;border-radius:8px;background:var(--txt);color:var(--bg)}
+.box{background:none;padding:0}
+.wrap>.hero{margin:0;padding:28px 28px 26px;display:grid;gap:22px;background:var(--card)}
+.hero .mode{font:700 19px/1.2 Geologica,sans-serif;letter-spacing:-.03em}
+.hero .big b{display:block;font:700 clamp(52px,9vw,88px)/.95 Geologica,sans-serif;letter-spacing:-.065em}
+.hero .big span{display:block;margin-top:8px;font-size:15px;color:var(--sec)}
+.hero .btn,.hero .tiny{background:var(--bg);color:var(--txt)}
+.hero .bar{background:var(--bg)}
+.wrap>.hero.hot{--txt:#1b1606;--sec:#4a3f12;--mut:#4a3f12;--ok:#1b1606;--acc:#1b1606;--bad:#a01c0c;--line:#cda42a;background:#f5c842;color:#1b1606}
+.hero.hot .btn,.hero.hot .btn:hover{background:#1b1606;color:#fff5d6}
+.hero.hot .tiny{background:#e2b532;color:#1b1606}
+.hero.hot .bar{background:#cfa52c}
+.lasts,.lasts.bad{font-size:14px;color:inherit}
+.host .hero{padding-top:44px}
+.panel{padding:18px}.panel .metric{padding:0}
+.day div{background:var(--acc)}.day i.off{background:var(--gone)}.day i.maybe{background:repeating-linear-gradient(115deg,var(--gone) 0 5px,var(--maybe) 5px 10px)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -182,7 +192,7 @@ m_blackout:['Без света, работа','Без світла, робота
 since:['Режим включён с','Режим увімкнено з','On since'],manual:['Выбран вручную','Обрано вручну','Chosen by hand'],auto_now:['Профиль выбирается сам','Профіль обирається сам','The profile is chosen automatically'],
 gpu_asleep:['Видеокарта спит','Відеокарта спить','Video card asleep'],gpu_awake:['Видеокарта не спит','Відеокарта не спить','Video card awake'],
 draw:['Расход','Споживання','Draw'],w:['Вт','Вт','W'],wh:['Вт·ч','Вт·год','Wh'],goal:['замер по батарее','вимір за батареєю','measured on battery'],last_meas:['по прошлому замеру','за минулим виміром','from the last measurement'],on_ac:['на зарядке','на зарядці','on the charger'],
-lasts:['Хватит на','Вистачить на','Lasts'],bat_bank:['батарея и павербанк','батарея і павербанк','battery and power bank'],bat_only:['от батареи','від батареї','on battery'],
+left_bank:['примерно столько осталось, считая павербанк','приблизно стільки лишилося, разом із павербанком','left, roughly, with the power bank'],left_bat:['примерно столько осталось на батарее','приблизно стільки лишилося на батареї','left on the battery, roughly'],lasts:['Хватит на','Вистачить на','Lasts'],bat_bank:['батарея и павербанк','батарея і павербанк','battery and power bank'],bat_only:['от батареи','від батареї','on battery'],
 power_back:['Свет дадут','Світло дадуть','Power back'],next_off:['Отключение','Відключення','Next outage'],maybe:['Возможно отключение до','Можливе відключення до','Possible outage until'],no_off:['Отключений нет','Відключень немає','No outages'],by_sched:['по графику, ± 30 минут','за графіком, ± 30 хвилин','by the schedule, ± 30 min'],sched_none:['Графика нет','Графіка немає','No schedule'],k_bt_keep_audio:['Не выключать Bluetooth для наушников','Не вимикати Bluetooth для навушників','Keep Bluetooth on for headphones'],bt_keep_d:['Пока подключены наушники, Bluetooth остаётся включённым. Если звук рвётся, подключи их только к ноутбуку, без телефона.','Поки підключені навушники, Bluetooth лишається увімкненим. Якщо звук рветься, підключи їх лише до ноутбука, без телефона.','While headphones are connected Bluetooth stays on. If the sound breaks up, connect them to the laptop only, not to the phone too.'],k_stretch:['Тянуть до света','Тягнути до світла','Stretch until power is back'],stretch_d:['Если по графику заряда не хватит, предупредить и снизить яркость до 30%','Якщо за графіком заряду не вистачить, попередити й знизити яскравість до 30%','If the charge will not last by the schedule, warn and dim the screen to 30%'],widget:['Виджет','Віджет','Widget'],k_widget_scale:['Размер виджета, %','Розмір віджета, %','Widget size, %'],k_widget_show:['Что показывать','Що показувати','What to show'],ws_time:['Сколько осталось','Скільки лишилося','Time left'],ws_bars:['Полоски заряда','Смужки заряду','Charge bars'],ws_sub:['Расход','Витрата','Draw'],ws_schedule:['График','Графік','Schedule'],ws_timeline:['Полоса на 12 часов','Смуга на 12 годин','12-hour strip'],phone:['Павербанк и Telegram','Павербанк і Telegram','Power bank and Telegram'],hp:['Наушники','Навушники','Headphones'],lasts_t:['До света','До світла','Until power'],k_bg_hold:['Приглушать лишнее в фоне','Приглушувати зайве у фоні','Hold back background programs'],bg_hold_d:['Всё, что грузит процессор в фоне, получает низкий приоритет и режим эффективности. Окно, в котором работаешь, не трогается','Усе, що вантажить процесор у фоні, отримує низький пріоритет і режим ефективності. Вікно, в якому працюєш, не чіпається','Whatever loads the processor in the background gets low priority and efficiency mode. The window you work in is left alone'],k_keep:['Не трогать','Не чіпати','Never hold back'],prof_extra:['Для особых случаев','Для особливих випадків','For special cases'],prof_extra_d:['Выключены, пока не нужны. Включённые появляются и в панели у значка.','Вимкнені, поки не потрібні. Увімкнені з’являються і в панелі біля значка.','Off until needed. Turned on, they also show in the tray panel.'],grp_gone:['Очереди {g} нет в графике','Черги {g} немає в графіку','Group {g} is not in the schedule'],grp_gone_d:['Похоже, очереди поменяли. Выбери свою ниже.','Схоже, черги змінили. Вибери свою нижче.','The groups seem to have changed. Pick yours below.'],grp_pick:['выбери очередь в «Графике»','вибери чергу в «Графіку»','pick the group in Schedule'],not_in:['нет в графике','немає в графіку','not in the schedule'],sched_set:['укажи область и очередь в «Графике»','вкажи область і чергу в «Графіку»','set the region and group in Schedule'],sched_old:['график устарел','графік застарів','schedule is out of date'],
 battery:['Батарея','Батарея','Battery'],bank:['Павербанк','Павербанк','Power bank'],bank_full:['Заряжен','Заряджено','Full'],bank_full_t:['Павербанк заряжен на 100%','Павербанк заряджено на 100%','The power bank is at 100%'],bat_laptop:['Батарея ноутбука','Батарея ноутбука','Laptop battery'],chg:['заряжается','заряджається','charging'],bank_edit:['Изменить заряд павербанка','Змінити заряд павербанка','Change the power bank charge'],bank_unknown:['заряд не указан','заряд не вказано','charge not set'],last_run:['Последняя работа от батареи','Остання робота від батареї','Last run on battery'],avg:['в среднем','у середньому','average'],k_bank_mah:['Павербанк, мА·ч','Павербанк, мА·год','Power bank, mAh'],bank_mah_d:['Как написано на корпусе. Ноль, если павербанка нет.','Як написано на корпусі. Нуль, якщо павербанка немає.','As printed on the case. Zero for none.'],bank_usable:['полезных','корисних','usable'],bank_set:['Указать заряд павербанка','Вказати заряд павербанка','Set power bank charge'],bank_set_q:['Сколько процентов показывает павербанк?','Скільки відсотків показує павербанк?','What percent does the power bank show?'],bank_ok:['Учёл. С каждой правкой расход павербанка считается точнее.','Врахував. З кожною правкою витрата павербанка рахується точніше.','Got it. Each correction makes the power bank estimate more accurate.'],e_pct:['Нужно число от 0 до 100.','Потрібне число від 0 до 100.','Needs a number from 0 to 100.'],e_nobank:['Сначала укажи ёмкость павербанка в настройках.','Спершу вкажи ємність павербанка в налаштуваннях.','Set the power bank capacity in Settings first.'],bank_q:['Есть павербанк? Укажи его ёмкость в настройках, и я буду считать, насколько его хватит.','Маєш павербанк? Вкажи його ємність у налаштуваннях, і я рахуватиму, на скільки його вистачить.','Got a power bank? Set its capacity in Settings to see how long it lasts.'],
 today:['Сегодня по графику','Сьогодні за графіком','Today by the schedule'],profile:['Профиль','Профіль','Profile'],auto:['Авто','Авто','Auto'],p_work:['Работа','Робота','Work'],
@@ -242,10 +252,10 @@ function profButtons(s){const cur=s.manual?Object.keys(PK).find(k=>PK[k]===s.mod
 const PK={work:'work',game:'game',film:'film',build:'build',quiet:'quiet'};
 const PEN='<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"></path></svg>';
 function batBlock(s){if(!s.battery)return null;
-const bat=h('div',null,h('div',{class:'top'},h('b',null,t(s.bankCap>0?'bat_laptop':'battery')),h('span',{class:'val'},s.rateW>0&&h('span',null,t('chg')+' +'+num(s.rateW)+' '+t('w')+' ·'),h('span',null,num(s.batWh||0)+' '+t('wh')+' ·'),h('b',null,s.pct+'%'))),h('div',{class:'bar'+(s.pct<=20?' low':'')},h('i',{style:`width:${s.pct}%`})));
+const bat=h('div',null,h('div',{class:'top'},h('b',null,t(s.bankCap>0?'bat_laptop':'battery')),h('span',{class:'val'},s.rateW>0&&h('span',null,t('chg')+' +'+num(s.rateW)+' '+t('w')),h('span',null,num(s.batWh||0)+' '+t('wh')),h('b',null,s.pct+'%'))),h('div',{class:'bar'+(s.pct<=20?' low':'')},h('i',{style:`width:${s.pct}%`})));
 if(!(s.bankCap>0))return h('div',{class:'en'},bat);
 const known=s.bankKnown||s.mode==='blackout',bp=Math.max(0,Math.min(100,s.bankWh/s.bankCap*100));
-const bank=h('div',null,h('div',{class:'top'},h('b',null,t('bank')),h('span',{class:'val'},h('span',null,known?'≈ '+num(s.bankWh)+' '+t('wh')+' ·':t('bank_unknown')+' ·'),h('button',{class:'chip',id:'bankbtn',title:t('bank_edit'),'aria-label':t('bank_edit'),onclick:e=>bankAsk(e.currentTarget),html:'<span>'+(known?'≈ '+num(bp)+'%':'— %')+'</span>'+PEN}),h('button',{class:'tiny',title:t('bank_full_t'),onclick:()=>act('bankfull')},t('bank_full')))),h('div',{class:'bar bank'+(known&&bp<=15?' low':'')},h('i',{style:`width:${known?bp:0}%`})));
+const bank=h('div',null,h('div',{class:'top'},h('b',null,t('bank')),h('span',{class:'val'},h('span',null,known?'≈ '+num(s.bankWh)+' '+t('wh'):t('bank_unknown')),h('button',{class:'chip',id:'bankbtn',title:t('bank_edit'),'aria-label':t('bank_edit'),onclick:e=>bankAsk(e.currentTarget),html:'<span>'+(known?'≈ '+num(bp)+'%':'— %')+'</span>'+PEN}),h('button',{class:'tiny',title:t('bank_full_t'),onclick:()=>act('bankfull')},t('bank_full')))),h('div',{class:'bar bank'+(known&&bp<=15?' low':'')},h('i',{style:`width:${known?bp:0}%`})));
 return h('div',{class:'en'},bat,bank)}
 function bankAsk(b){const i=h('input',{type:'number',min:0,max:100,step:1,placeholder:'%','aria-label':t('bank_set_q'),title:t('bank_set_q')});let done=false;const go=async()=>{if(done)return;done=true;const v=i.value.trim();i.blur();if(v===''){render();return}const r=await act('bankpct',{pct:v});if(r&&!r.error)toast(t('bank_ok'))};i.addEventListener('keydown',e=>{if(e.key==='Enter')go();if(e.key==='Escape'){i.value='';go()}});i.addEventListener('blur',go);b.replaceWith(i);i.focus()}
 const REGIONS=[['kyiv-city','г. Киев','м. Київ','Kyiv city'],['vinnytsia','Винницкая','Вінницька','Vinnytsia'],['volyn','Волынская','Волинська','Volyn'],['dnipropetrovsk','Днепропетровская','Дніпропетровська','Dnipropetrovsk'],['donetsk','Донецкая','Донецька','Donetsk'],['zhytomyr','Житомирская','Житомирська','Zhytomyr'],['zakarpattia','Закарпатская','Закарпатська','Zakarpattia'],['zaporizhzhia','Запорожская','Запорізька','Zaporizhzhia'],['ivano-frankivsk','Ивано-Франковская','Івано-Франківська','Ivano-Frankivsk'],['kyiv','Киевская','Київська','Kyiv region'],['kirovohrad','Кировоградская','Кіровоградська','Kirovohrad'],['lviv','Львовская','Львівська','Lviv'],['mykolaiv','Николаевская','Миколаївська','Mykolaiv'],['odesa','Одесская','Одеська','Odesa'],['poltava','Полтавская','Полтавська','Poltava'],['rivne','Ровенская','Рівненська','Rivne'],['sumy','Сумская','Сумська','Sumy'],['ternopil','Тернопольская','Тернопільська','Ternopil'],['kharkiv','Харьковская','Харківська','Kharkiv'],['kherson','Херсонская','Херсонська','Kherson'],['khmelnytskyi','Хмельницкая','Хмельницька','Khmelnytskyi'],['cherkasy','Черкасская','Черкаська','Cherkasy'],['chernivtsi','Черновицкая','Чернівецька','Chernivtsi'],['chernihiv','Черниговская','Чернігівська','Chernihiv']];
@@ -265,15 +275,15 @@ i.addEventListener('change',()=>{const m=Math.max(0,+i.value||0),st=MAH.find(x=>
 return row(t('k_bank_mah'),t('bank_mah_d')+(wh?' ≈ '+wh+' '+t('wh')+' '+t('bank_usable')+'.':''),i)}
 function pageOverview(s){
 const sub=s.mode==='blackout'&&s.since?t('since')+' '+s.since:s.manual?t('manual'):s.exe||t('auto_now');
-const hot=s.mode==='blackout',big=s.battery?s.pct+'%':'—';
-const out=[h('div',{class:'hero'+(hot?' hot':'')},h('div',{class:'head'},h('div',null,h('div',{class:'mode'},h('i'),modeTitle(s)),h('p',{class:'sub'},sub)),h('div',{class:'btns'},s.caps.nvidia&&hot&&s.gpu&&h('span',{class:'pill'+(s.gpu==='awake'?' warn':'')},t(s.gpu==='awake'?'gpu_awake':'gpu_asleep')),btn(t(hot?'turn_off':'turn_on'),()=>act('toggle'),hot?'':'pri'))),
-h('div',{class:'big'},h('b',null,big),s.hours>=0&&(!s.onAC||hot)&&h('span',null,'≈ '+dur(s.hours))),batBlock(s),
+const hot=s.mode==='blackout',big=s.battery?s.pct+'%':'—',live=s.hours>=0&&(!s.onAC||hot);
+const out=[h('div',{class:'hero'+(hot?' hot':'')},h('div',{class:'head'},h('div',null,h('div',{class:'mode'},modeTitle(s)),h('p',{class:'sub'},sub)),h('div',{class:'btns'},s.caps.nvidia&&hot&&s.gpu&&h('span',{class:'pill'+(s.gpu==='awake'?' warn':'')},t(s.gpu==='awake'?'gpu_awake':'gpu_asleep')),btn(t(hot?'turn_off':'turn_on'),()=>act('toggle'),hot?'':'pri'))),
+h('div',{class:'big'},h('b',null,live?dur(s.hours):big),live&&h('span',null,t(s.bankCap>0&&(hot||s.bankKnown)?'left_bank':'left_bat'))),batBlock(s),
 s.lasts&&h('div',{class:'lasts'+(s.short?' bad':'')},s.lasts),s.headphones&&h('div',{class:'mut'},t('hp')+': '+s.headphones))];
 if(!s.setupDone){const c=s.caps;out.push(h('div',{class:'wz'},h('div',null,h('b',null,t('wz_title')),h('div',{class:'d'},t('wz_sub'))),
 h('div',{class:'g2'},section(t('wz_found')+(c.ready&&c.model?': '+c.vendor+' '+c.model:''),c.ready?['battery','fan','limit','nvidia','hz'].map(k=>h('div',{class:'cap'+(c[k]?' y':'')},h('i'),t('c_'+k),!c[k]&&!s.elevated&&(k==='fan'||k==='limit')?h('span',null,t('need_admin')):null)):h('div',{class:'mut'},t('looking'))),
 h('div',null,s.battery&&section(t('wz_bank'),bankCapRow()),section(t('wz_place'),h('div',{class:'mut',style:'margin-bottom:2px'},t('wz_place_d')),placeRows(s)))),
 h('div',{class:'btns'},btn(t('wz_done'),()=>act('setupdone').then(render),'pri'))))}
-out.push(h('div',{class:'g3'},wattsMetric(s),lastsMetric(s),schedMetric(s)));
+out.push(h('div',{class:'g3'},wattsMetric(s),schedMetric(s)));
 const tl=todayLine();if(tl)out.push(section(t('today'),dayBar(tl),hours()));
 out.push(section(t('profile'),h('div',{class:'btns'},profButtons(s))));
 if(s.gpu==='awake'&&s.gpuUsers&&s.gpuUsers.length)out.push(h('div',{class:'note'},h('div',null,h('div',null,s.gpuUsers.join(', ')+' '+t('tip_gpu')),h('div',{class:'d'},t('tip_gpu_d'))),btn(t('fix_gpu'),async()=>{const r=await act('gpufix');if(r&&r.done)toast(t('restart_app'))})));
@@ -303,7 +313,7 @@ const sub=[c.region?(c.region+(c.group?', '+t('group').toLowerCase()+' '+c.group
 return[h('div',{class:'head'},h('div',null,h('h1',null,t('schedule')),h('p',{class:'sub'},t('sched_sub')+(sub?'. '+sub:''))),btn(t('refresh'),()=>act('schedrefresh').then(()=>setTimeout(loadPage,2500)))),
 d.emergency&&h('div',{class:'note'},t('emergency')),
 c.missing&&h('div',{class:'note'},h('div',null,h('div',null,t('grp_gone').replace('{g}',c.missing)),h('div',{class:'d'},t('grp_gone_d')))),
-section(t('days'),days.length?[days.map(x=>dayBar(x,wd(x.date))),h('div',{style:'padding-left:56px'},hours()),h('div',{class:'legend'},h('span',null,h('i',{style:'background:var(--acc)'}),t('l_off')),h('span',null,h('i',{style:'background:var(--maybe)'}),t('l_maybe')))]:h('div',{class:'mut'},t('no_days'))),
+section(t('days'),days.length?[days.map(x=>dayBar(x,wd(x.date))),h('div',{style:'padding-left:56px'},hours()),h('div',{class:'legend'},h('span',null,h('i',{style:'background:var(--gone)'}),t('l_off')),h('span',null,h('i',{style:'background:var(--maybe)'}),t('l_maybe')))]:h('div',{class:'mut'},t('no_days'))),
 h('div',{class:'g2'},section(t('before'),kBool('precharge'),kBool('warn_before'),on('warn_before')&&kInput('warn_min','number'),s.bankCap>0&&kBool('bank_warn'),kBool('auto_return'),kBool('auto_enable')),section(t('schedule'),kBool('schedule'),placeRows(s)))]}
 function runChart(pts,day){if(!pts||pts.length<5)return null;const W=600,H=120,ws=pts.map(p=>p.w),mx=Math.max(...ws),mn=Math.min(...ws),top=Math.ceil(mx*1.1),avg=ws.reduce((a,b)=>a+b,0)/ws.length;
 const x=i=>(i/(pts.length-1)*W).toFixed(1),y=v=>(H-v/top*H).toFixed(1);const line=pts.map((p,i)=>(i?'L':'M')+x(i)+' '+y(p.w)).join(' ');
