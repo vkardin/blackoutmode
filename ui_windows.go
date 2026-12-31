@@ -79,6 +79,7 @@ type uiHost struct {
 	alive   time.Time // the page's last sign of life
 	checked time.Time
 	retried bool
+	frame   uiFrame
 }
 
 func (u *uiHost) px(v int) int32 { return int32(float64(v)*u.scale + 0.5) }
@@ -120,23 +121,35 @@ func uiWorkArea() (l, t, r, b int32) {
 func uiWndProc(hwnd, msg, wp, lp uintptr) uintptr {
 	u := theUI
 	switch uint32(msg) {
-	case 0x0083: // WM_NCCALCSIZE: no caption; the invisible frame at the sides stays, the window is resized by it
+	case 0x0083: // WM_NCCALCSIZE: the whole window is ours, no caption and no frame
 		if wp == 0 {
 			break
 		}
-		if u != nil && u.panel {
-			return 0
-		}
-		rc := (*[4]int32)(*(*unsafe.Pointer)(unsafe.Pointer(&lp)))
-		top := rc[1]
-		pDefWindowProc.Call(hwnd, msg, wp, lp)
-		rc[1] = top
 		if z, _, _ := puIsZoomed.Call(hwnd); z != 0 {
-			a, _, _ := pGetSystemMetrics.Call(33) // SM_CYSIZEFRAME
-			b, _, _ := pGetSystemMetrics.Call(92) // SM_CXPADDEDBORDER
-			rc[1] += int32(a + b)
+			// a maximized window sticks out of the screen by its frame
+			rc := (*[4]int32)(*(*unsafe.Pointer)(unsafe.Pointer(&lp)))
+			fx, _, _ := pGetSystemMetrics.Call(32) // SM_CXSIZEFRAME
+			fy, _, _ := pGetSystemMetrics.Call(33) // SM_CYSIZEFRAME
+			pad, _, _ := pGetSystemMetrics.Call(92)
+			x, y := int32(fx+pad), int32(fy+pad)
+			rc[0], rc[1], rc[2], rc[3] = rc[0]+x, rc[1]+y, rc[2]-x, rc[3]-y
 		}
 		return 0
+	case 0x0085: // WM_NCPAINT: there is no frame of Windows to draw
+		if u != nil && !u.panel {
+			return 0
+		}
+	case 0x0086: // WM_NCACTIVATE
+		if u != nil && !u.panel {
+			r, _, _ := pDefWindowProc.Call(hwnd, msg, wp, ^uintptr(0))
+			return r
+		}
+	case 0x0047: // WM_WINDOWPOSCHANGED
+		if u != nil && !u.panel {
+			r, _, _ := pDefWindowProc.Call(hwnd, msg, wp, lp)
+			u.shape()
+			return r
+		}
 	case 0x0084: // WM_NCHITTEST
 		r, _, _ := pDefWindowProc.Call(hwnd, msg, wp, lp)
 		if u == nil || u.panel || r != hitClient {
@@ -285,7 +298,10 @@ func loadWinPos() (winPos, bool) {
 	}
 	cx, cy := s.X+s.W/2, s.Y+20 // the title bar has to be within reach
 	mon, _, _ := puMonitorFromPoint.Call(uintptr(uint32(cx))|uintptr(uint32(cy))<<32, 0)
-	return s, mon != 0
+	if mon == 0 {
+		return s, false
+	}
+	return fitScreen(mon, s), true
 }
 
 func (u *uiHost) hit(sx, sy int32) int {
@@ -412,6 +428,7 @@ func (u *uiHost) uiMessage(m string) {
 		if l := m == "theme:light"; l != u.light {
 			u.light = l
 			u.repaintBar()
+			u.shape()
 		}
 	case m == "ready":
 		if atomic.CompareAndSwapInt32(&u.ready, 0, 1) {
@@ -513,12 +530,19 @@ func runUI(view, link string) int {
 	u.hwnd = hwnd
 	if puDwmSetAttr.Find() == nil {
 		dark, round, border := uint32(1), uint32(2), uint32(0x0036302b)
+		if !u.panel {
+			round, border = 1, 0xFFFFFFFE // the corners and the border are drawn by the frame
+		}
 		puDwmSetAttr.Call(hwnd, 20, uintptr(unsafe.Pointer(&dark)), 4)
 		puDwmSetAttr.Call(hwnd, 33, uintptr(unsafe.Pointer(&round)), 4)
 		puDwmSetAttr.Call(hwnd, 34, uintptr(unsafe.Pointer(&border)), 4)
 	}
 	// make the frame change take effect
 	pSetWindowPos.Call(hwnd, 0, 0, 0, 0, 0, 0x0001|0x0002|0x0004|0x0010|0x0020)
+
+	if !u.panel {
+		u.makeFrame(inst)
+	}
 
 	uiLog("---- window %q, scale %.2f, %dx%d at %d,%d", view, u.scale, w, h, x, y)
 	// The browser component is created in a window that is already on the

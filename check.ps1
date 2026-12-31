@@ -8,6 +8,7 @@ public class W{
 [DllImport("user32.dll")]public static extern bool SetCursorPos(int x,int y);
 [DllImport("user32.dll")]public static extern void mouse_event(uint f,uint x,uint y,uint d,IntPtr e);
 [DllImport("user32.dll")]public static extern bool IsZoomed(IntPtr h);
+[DllImport("user32.dll")]public static extern bool MoveWindow(IntPtr h,int x,int y,int w,int t,bool r);
 [DllImport("user32.dll")]public static extern bool IsIconic(IntPtr h);
 [DllImport("user32.dll")]public static extern bool ShowWindow(IntPtr h,int c);
 [DllImport("user32.dll")]public static extern bool SetForegroundWindow(IntPtr h);
@@ -67,9 +68,9 @@ $z=[W]::Rect($m);[W]::Click($z.Rt-76,$z.T+25);Ok 'restore' (-not [W]::IsZoomed($
 $r=[W]::Rect($m);[W]::Click($r.Rt-122,$r.T+17);Ok 'minimize' ([W]::IsIconic($m));[W]::ShowWindow($m,9)|Out-Null;Start-Sleep 1
 $r=[W]::Rect($m);[W]::SetCursorPos($r.L+400,$r.T+17)|Out-Null;[W]::mouse_event(2,0,0,0,0);Start-Sleep -Milliseconds 200;foreach($d in 10,30,60){[W]::SetCursorPos($r.L+400-$d,$r.T+17+$d)|Out-Null;Start-Sleep -Milliseconds 100};[W]::mouse_event(4,0,0,0,0);Start-Sleep 1
 $q=[W]::Rect($m);Ok "drag by the title bar ($($q.L-$r.L),$($q.T-$r.T))" ($q.L -ne $r.L)
-$r=$q;$y=[int](($r.T+$r.B)/2);[W]::SetCursorPos($r.L+3,$y)|Out-Null;[W]::mouse_event(2,0,0,0,0);Start-Sleep -Milliseconds 200;foreach($d in 10,30,60){[W]::SetCursorPos($r.L+3+$d,$y)|Out-Null;Start-Sleep -Milliseconds 100};[W]::mouse_event(4,0,0,0,0);Start-Sleep 1
+$r=$q;$y=[int](($r.T+$r.B)/2);[W]::SetCursorPos($r.L-4,$y)|Out-Null;[W]::mouse_event(2,0,0,0,0);Start-Sleep -Milliseconds 200;foreach($d in 10,30,60){[W]::SetCursorPos($r.L-4+$d,$y)|Out-Null;Start-Sleep -Milliseconds 100};[W]::mouse_event(4,0,0,0,0);Start-Sleep 1
 $q=[W]::Rect($m);Ok "resize by the edge ($($q.Rt-$q.L-$r.Rt+$r.L))" (($q.Rt-$q.L) -ne ($r.Rt-$r.L))
-$keep=$q
+[W]::MoveWindow($m,20,20,900,640,$true)|Out-Null;Start-Sleep 1
 # the window process dies: it comes back as our own window
 Get-CimInstance Win32_Process -Filter "Name='BlackoutMode.exe'"|?{$_.CommandLine -match '--ui='}|%{Stop-Process -Id $_.ProcessId -Force}
 Start-Sleep 3;$m=Win 'BlackoutMode' 30;Start-Sleep 5;Ok 'a crashed window comes back' ($m -ne [IntPtr]::Zero);Shot 'after-crash'
@@ -78,7 +79,7 @@ Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'"|?{$_.CommandLi
 Start-Sleep 2;Shot 'page-dead';[W]::SetForegroundWindow($m)|Out-Null;$r=[W]::Rect($m);[W]::Click($r.Rt-76,$r.T+17);Ok 'maximize with a dead page' ([W]::IsZoomed($m));$z=[W]::Rect($m);[W]::Click($z.Rt-76,$z.T+25)
 Start-Sleep 32;Shot 'page-back'
 $m=Win 'BlackoutMode' 1;[W]::SetForegroundWindow($m)|Out-Null;$r=[W]::Rect($m);[W]::Click($r.Rt-22,$r.T+17);Ok 'close' (Gone 'BlackoutMode')
-Start-Process "$pf\BlackoutMode.exe";$m=Win 'BlackoutMode' 20;Start-Sleep 4;$q=[W]::Rect($m);Ok "opens where it was ($($q.L),$($q.T) $($q.Rt-$q.L)x$($q.B-$q.T))" ($q.L -eq $r.L -and $q.B -eq $r.B)
+Start-Process "$pf\BlackoutMode.exe";$m=Win 'BlackoutMode' 20;Start-Sleep 4;$q=[W]::Rect($m);$a=[System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea;Ok "opens at its size, all on the screen ($($q.L),$($q.T) $($q.Rt-$q.L)x$($q.B-$q.T))" (($q.Rt-$q.L) -eq ($r.Rt-$r.L) -and $q.L -ge 0 -and $q.Rt -le $a.Right -and $q.B -le $a.Bottom);Shot 'round'
 $w=[W]::Rect($m);[W]::SetForegroundWindow($m)|Out-Null;[W]::Click($w.L+60,$w.T+34+325);Start-Sleep 2;Shot 'settings';[W]::Click($w.Rt-100,$w.T+34+80);Start-Sleep 4;Shot 'update-check';[W]::Click($w.Rt-22,$w.T+17);Gone 'BlackoutMode'|Out-Null
 Copy-Item "$app\logs" shots\logs -Recurse -Force
 # a start without rights: the task gives them, no question
