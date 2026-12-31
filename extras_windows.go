@@ -698,7 +698,7 @@ func (a *app) journalAt(end time.Time) {
 		a.log("blackout mode was on for %d min without using the battery or the power bank, no outage record", mins)
 		return
 	}
-	path := filepath.Join(a.dir, "outages.csv")
+	path := filepath.Join(a.tables, "outages.csv")
 	head := ""
 	if _, err := os.Stat(path); err != nil {
 		head = "\xef\xbb\xbfначало;конец;минут;заряд в начале, %;заряд в конце, %;расход от батареи, Вт;взято у павербанка, Вт*ч\r\n"

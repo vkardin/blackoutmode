@@ -217,6 +217,7 @@ func (a *app) v2Tick() {
 	// once a minute from here on
 	if a.st.Mode == modeBlackout {
 		a.stretchTick()
+		a.dockAdvice()
 		a.syncRadios() // headphones may have come or gone
 	}
 	if st := a.schedStatus(); a.cfg.BankWarn && a.st.BankKnown && a.cfg.PowerbankWh > 0 && st.Known && st.Usable &&
@@ -338,9 +339,9 @@ func latestRelease(repo string) releaseInfo {
 	return ParseRelease(body, repo)
 }
 
-// selfUpdate downloads the new version next to this one, checks it and
-// starts it. The new copy asks this one to quit and takes over; the old
-// file goes to the recycle bin on its first run.
+// selfUpdate downloads the new version, checks it and puts it in the place
+// of this one, under the same name. The new copy asks this one to quit and
+// takes over. If it does not start, the present file comes back.
 func (a *app) selfUpdate() error {
 	rel := a.updateRel
 	if a.updating {
@@ -349,44 +350,42 @@ func (a *app) selfUpdate() error {
 	if rel.URL == "" || !NewerVersion(rel.Tag, version) {
 		return errors.New("noupdate")
 	}
+	dir := filepath.Dir(exePath())
+	if !canWrite(dir) {
+		return errors.New("admin")
+	}
 	a.updating, a.updateErr = true, ""
-	dst := filepath.Join(a.dir, appName+"-"+strings.TrimPrefix(rel.Tag, "v")+".exe")
 	a.log("update: downloading %s", rel.URL)
 	go func() {
-		err := func() error {
+		undo, err := func() (func(), error) {
 			c := http.Client{Timeout: 5 * time.Minute}
 			resp, err := c.Get(rel.URL)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			defer resp.Body.Close()
 			if resp.StatusCode != 200 {
-				return errors.New(resp.Status)
+				return nil, errors.New(resp.Status)
 			}
 			data, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20+1))
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if err := CheckDownload(data, rel.SHA256); err != nil {
-				return err
+				return nil, err
 			}
-			tmp := dst + ".part"
-			if err := os.WriteFile(tmp, data, 0o755); err != nil {
-				return err
-			}
-			os.Remove(dst)
-			return os.Rename(tmp, dst)
+			return putProgram(dir, data)
 		}()
 		a.post(func() {
 			a.updating = false
 			if err != nil {
 				a.updateErr = err.Error()
 				a.log("update failed: %v", err)
-				os.Remove(dst + ".part")
 				return
 			}
-			a.log("update: starting %s (checksum checked: %v)", filepath.Base(dst), rel.SHA256 != "")
-			if err := exec.Command(dst).Start(); err != nil {
+			a.log("update: starting %s (checksum checked: %v)", rel.Tag, rel.SHA256 != "")
+			if err := exec.Command(filepath.Join(dir, exeName), "--task").Start(); err != nil {
+				undo()
 				a.updateErr = err.Error()
 				a.log("update: the new version did not start: %v", err)
 			}
@@ -734,30 +733,9 @@ func (a *app) startUI() {
 	}
 	a.log("window server on port %d", s.Port)
 	if a.cfg.CleanOld {
-		dir := a.dir
 		go func() {
-			time.Sleep(20 * time.Second) // the previous copy has closed by now
-			exe, err := os.Executable()
-			if err != nil || !strings.EqualFold(filepath.Dir(exe), dir) {
-				return
-			}
-			entries, _ := os.ReadDir(dir)
-			var names []string
-			for _, e := range entries {
-				if !e.IsDir() {
-					names = append(names, e.Name())
-				}
-			}
-			old := OldVersionFiles(names, version)
-			if len(old) == 0 {
-				return
-			}
-			var paths []string
-			for _, n := range old {
-				paths = append(paths, filepath.Join(dir, n))
-			}
-			ok := toRecycleBin(paths)
-			a.post(func() { a.log("older versions moved to the recycle bin: %v ok=%v", old, ok) })
+			time.Sleep(20 * time.Second) // the previous copy and the setup have closed by now
+			tidyUp(func(f string, args ...any) { a.post(func() { a.log(f, args...) }) })
 		}()
 	}
 	if !a.st.SetupDone {
@@ -784,28 +762,37 @@ func (a *app) openUI(view string) {
 	if page != "" {
 		link += "#" + page
 	}
-	exe, err := os.Executable()
-	if err != nil || a.uiBroken {
-		a.openUIBrowser(view, link)
-		return
-	}
-	cmd := exec.Command(exe, "--ui="+view, link)
+	a.runUIProcess(view, link, 0)
+}
+
+// runUIProcess starts the window. A window that failed is started again;
+// a browser window is the last resort, and only for that one time.
+func (a *app) runUIProcess(view, link string, try int) {
+	cmd := exec.Command(exePath(), "--ui="+view, link)
 	if err := cmd.Start(); err != nil {
 		a.log("window: %v", err)
 		a.openUIBrowser(view, link)
 		return
 	}
+	began := time.Now()
 	go func() {
 		err := cmd.Wait()
 		a.post(func() {
 			if view == "panel" {
 				a.panelClosed = time.Now()
 			}
-			if err != nil {
-				a.log("window process: %v, a browser window is used from now on", err)
-				a.uiBroken = true
-				a.openUIBrowser(view, link)
+			if err == nil || a.closing {
+				return
 			}
+			if time.Since(began) > 2*time.Minute {
+				try = 0 // it had been working
+			}
+			a.log("window process: %v, attempt %d", err, try+1)
+			if try < 2 {
+				a.runUIProcess(view, link, try+1)
+				return
+			}
+			a.openUIBrowser(view, link)
 		})
 	}()
 }
@@ -888,6 +875,7 @@ type stateView struct {
 	Lasts      string   `json:"lasts,omitempty"` // will the charge last until the power is back
 	Short      bool     `json:"short,omitempty"`
 	Headphones string   `json:"headphones,omitempty"`
+	Dock       dockView `json:"dock"`
 	Sched      struct {
 		Known    bool   `json:"known"`
 		Usable   bool   `json:"usable"`
@@ -913,6 +901,16 @@ type stateView struct {
 // hoursLeft is how long the battery, and the power bank without power,
 // will last at the current draw; -1 while the draw is unknown.
 func (a *app) hoursLeft() float64 {
+	wh, w := a.energyLeft()
+	if w <= 0 {
+		return -1
+	}
+	return wh / w
+}
+
+// energyLeft is the energy that is left, W*h, and the draw it goes at, W; 0
+// while the draw is unknown.
+func (a *app) energyLeft() (wh, draw float64) {
 	in := a.widgetInput()
 	w := 0.0
 	switch {
@@ -922,16 +920,16 @@ func (a *app) hoursLeft() float64 {
 		w = in.LastW
 	}
 	if w <= 0 || !a.batOK {
-		return -1
+		return 0, 0
 	}
-	wh := in.RemainWh
+	wh = in.RemainWh
 	if a.st.Mode == modeBlackout || a.st.BankKnown {
 		wh += in.BankWh // already in terms of what reaches the laptop
 	}
 	if in.EtaW > 0.5 {
 		w = in.EtaW
 	}
-	return wh / w
+	return wh, w
 }
 
 // lastsAdvice says, without power, whether the charge lasts until the
@@ -1006,6 +1004,7 @@ func (a *app) stateNow() stateView {
 	}
 	v.Sched.Region, v.Sched.Group = a.schedPlace()
 	v.Headphones = a.headphones()
+	v.Dock = a.dockNow()
 	v.Caps = a.caps
 	v.Caps.Limit, v.Caps.Battery = a.limitKnown, a.batOK
 	v.UpdateFile, v.Updating, v.UpdateErr = a.updateRel.URL != "", a.updating, a.updateErr
@@ -1017,8 +1016,8 @@ func (a *app) stateNow() stateView {
 // Section answers the window's questions.
 func (a *app) Section(name string) (v any, ok bool) {
 	if name == "stats" {
-		p, _ := os.ReadFile(filepath.Join(a.dir, "power.csv"))
-		o, _ := os.ReadFile(filepath.Join(a.dir, "outages.csv"))
+		p, _ := os.ReadFile(filepath.Join(a.tables, "power.csv"))
+		o, _ := os.ReadFile(filepath.Join(a.tables, "outages.csv"))
 		st := BuildStats(string(p), string(o), time.Now())
 		a.call(func() { v, ok = map[string]any{"stats": st, "hogs": a.hogs}, true })
 		return
@@ -1151,6 +1150,20 @@ func (a *app) Action(name string, arg map[string]string) (v any, err error) {
 			err = a.measureStart()
 		case "measurestop":
 			a.measureStop("stopped in the window")
+		case "dock":
+			err = a.dockStart()
+		case "dockstop":
+			a.dockStop("stopped in the window")
+		case "dockignore":
+			if a.dock.Key != "" {
+				a.dockStop("the hub is ignored")
+				for _, h := range a.hubs {
+					a.st.DockIgnore = append(a.st.DockIgnore, h.HW)
+				}
+				a.log("usb hub %q is ignored from now on", a.dock.Key)
+				a.dock, a.dockDue = dockInfo{}, true
+				a.saveState()
+			}
 		case "setupdone":
 			a.st.SetupDone = true
 			a.saveState()
@@ -1159,13 +1172,15 @@ func (a *app) Action(name string, arg map[string]string) (v any, err error) {
 		case "open":
 			switch arg["what"] {
 			case "log":
-				exec.Command("notepad.exe", filepath.Join(a.dir, "log.txt")).Start()
+				exec.Command("notepad.exe", a.logPath()).Start()
 			case "config":
 				exec.Command("notepad.exe", a.cfgPath()).Start()
 			case "tips":
 				go msgBox(tipsText, mbIconInfo)
 			case "folder":
 				exec.Command("explorer.exe", a.dir).Start()
+			case "tables":
+				exec.Command("explorer.exe", a.tables).Start()
 			case "downloads":
 				exec.Command("explorer.exe", filepath.Join(os.Getenv("USERPROFILE"), "Downloads")).Start()
 			case "startup":
@@ -1206,7 +1221,7 @@ func (a *app) measureNow() measureView {
 // three with it. It needs the laptop on battery and no game or film going.
 func (a *app) measureStart() error {
 	switch {
-	case a.meas != nil:
+	case a.meas != nil || a.dockRun != nil:
 		return errors.New("busy")
 	case !a.batOK || a.onAC():
 		return errors.New("needbattery")

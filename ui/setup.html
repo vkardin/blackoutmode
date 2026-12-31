@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>BlackoutMode</title>
+<style>
+@font-face{font-family:Geologica;font-weight:400;src:url(f/geologica-cyrillic-400-normal.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Geologica;font-weight:400;src:url(f/geologica-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Geologica;font-weight:500;src:url(f/geologica-cyrillic-500-normal.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Geologica;font-weight:500;src:url(f/geologica-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Onest;font-weight:400;src:url(f/onest-cyrillic-400-normal.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Onest;font-weight:400;src:url(f/onest-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Onest;font-weight:500;src:url(f/onest-cyrillic-500-normal.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Onest;font-weight:500;src:url(f/onest-latin-500-normal.woff2) format("woff2")}
+:root{--r:8px;--bg:#1b1606;--panel:#1b1606;--card:#2b2510;--card2:#342d16;--line:#40381d;--txt:#fff5d6;--sec:#d5cba8;--mut:#b9af8c;--ok:#f5c842;--acc:#f5c842;--on:#1b1606;--maybe:#a5882e;--gone:#3b3218;--bad:#ff9a80}
+:root.light{--bg:#fffaf0;--panel:#fffaf0;--card:#f4ecd4;--card2:#ebe1c3;--line:#ddd2b0;--txt:#1b1606;--sec:#4c4427;--mut:#645b3b;--ok:#1b1606;--acc:#1b1606;--on:#f5c842;--maybe:#8d7a34;--gone:#d9cda6;--bad:#a8281a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+html{color-scheme:dark}
+html.light{color-scheme:light}
+body{background:var(--bg);color:var(--txt);font:14px/1.45 Onest,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;user-select:none}
+main{min-height:100%;padding:4px 32px 28px;display:flex;flex-direction:column;gap:18px}
+/* the program's own picture: a cell that fills up while the files are put in place */
+.cell{position:relative;height:132px;margin-right:12px;border-radius:14px;background:var(--card);overflow:hidden}
+.cell i{position:absolute;inset:0 auto 0 0;width:22%;background:var(--acc);transition:width .7s ease}
+.cap{position:absolute;right:20px;top:58px;width:10px;height:44px;border-radius:0 6px 6px 0;background:var(--card)}
+.face{position:absolute;inset:0;padding:18px 22px;display:flex;flex-direction:column;justify-content:flex-end}
+.face.top{clip-path:inset(0 78% 0 0);color:var(--on);transition:clip-path .7s ease}
+.face b{font:500 30px/1.1 Geologica,sans-serif;letter-spacing:-.02em}
+.face span{margin-top:4px;opacity:.8}
+label{display:grid;grid-template-columns:20px 1fr;gap:2px 12px;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer}
+label:last-of-type{border-bottom:0}
+input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--acc)}
+small{grid-column:2;font-size:12.5px;color:var(--sec)}
+.where{font-size:12.5px;color:var(--sec);overflow-wrap:anywhere}
+.btns{margin-top:auto;display:flex;gap:10px}
+button{font:inherit;min-height:40px;padding:0 20px;border-radius:9px;border:1px solid var(--line);background:none;color:inherit;cursor:pointer}
+button:hover{border-color:var(--sec)}
+button.pri{flex:1;background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:500}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--txt);outline-offset:2px}
+.bad{color:var(--bad)}
+@media (prefers-reduced-motion:reduce){.cell i,.face.top{transition:none}}
+</style>
+</head>
+<body>
+<main id="m"></main>
+<script>
+const Q=new URLSearchParams(location.search),TOKEN=Q.get('t')||'',WV=window.chrome&&window.chrome.webview,post=m=>{if(WV)WV.postMessage(m)};
+if(matchMedia('(prefers-color-scheme: light)').matches){document.documentElement.classList.add('light');post('theme:light')}
+let LANG=(navigator.language||'ru').slice(0,2);
+const L={
+new:['Установка','Встановлення','Setup'],upd:['Обновление','Оновлення','Update'],
+admin:['Запускать с правами администратора','Запускати з правами адміністратора','Run with administrator rights'],
+admin_d:['Windows спросит один раз, сейчас. Дальше программа запускается без вопросов.','Windows запитає один раз, зараз. Далі програма запускається без запитань.','Windows asks once, now. After that the program starts without questions.'],
+auto:['Запускать вместе с Windows','Запускати разом із Windows','Start with Windows'],
+desk:['Ярлык на рабочем столе','Ярлик на робочому столі','Shortcut on the desktop'],
+prog:['Программа','Програма','Program'],set:['Настройки','Налаштування','Settings'],tab:['Таблицы','Таблиці','Tables'],docs:['Документы','Документи','Documents'],
+move:['Настройки и историю перенесу из {d}. Старые файлы программы оттуда уйдут в корзину.','Налаштування та історію перенесу з {d}. Старі файли програми звідти підуть у кошик.','Settings and history move over from {d}. The old program files there go to the recycle bin.'],
+go:['Установить','Встановити','Install'],port:['Портативно','Портативно','Portable'],port_t:['Всё в одной папке, без установки','Усе в одній теці, без встановлення','Everything in one folder, nothing installed'],
+work:['Ставлю на место…','Ставлю на місце…','Putting things in place…'],
+ok:['Готово','Готово','Ready'],ok_d:['Значок с молнией уже у часов.','Значок із блискавкою вже біля годинника.','The lightning icon is by the clock.'],close:['Закрыть','Закрити','Close'],
+e_norights:['Windows не получила разрешения. Нажми ещё раз и подтверди или сними первую галочку.','Windows не отримала дозволу. Натисни ще раз і підтверди або зніми першу позначку.','Windows did not get permission. Try again and confirm, or clear the first box.'],
+e_running:['Прежняя копия не закрывается. Выйди из неё через значок у часов и повтори.','Попередня копія не закривається. Вийди з неї через значок біля годинника і повтори.','The previous copy does not close. Quit it from its icon by the clock and try again.'],
+e_files:['Не удалось записать файл программы. Возможно, его остановил антивирус.','Не вдалося записати файл програми. Можливо, його зупинив антивірус.','The program file could not be written. An antivirus may have stopped it.'],
+e_task:['Не удалось создать задачу для запуска с правами.','Не вдалося створити завдання для запуску з правами.','The task for starting with rights could not be created.'],
+e_move:['Программа на месте, но настройки перенести не удалось. Старые остались в прежней папке.','Програма на місці, але налаштування перенести не вдалося. Старі лишилися в попередній теці.','The program is in place, but the settings could not be moved. The old ones are where they were.'],
+e_start:['Программа установлена, но не запустилась. Проверь журнал антивируса.','Програму встановлено, але вона не запустилася. Перевір журнал антивіруса.','Installed, but it did not start. Check what your antivirus says.'],
+e_any:['Не получилось.','Не вдалося.','That did not work.']};
+const t=k=>L[k][LANG==='uk'?1:LANG==='ru'?0:2],esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(p,b){const r=await fetch('/api/'+p,{method:b?'POST':'GET',headers:{'X-Token':TOKEN,'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});return r.json()}
+let I,O,BUSY=false,DONE='',ERR='';
+function draw(){
+document.documentElement.lang=LANG;
+const fill=DONE?100:BUSY?70:22,title=DONE?t('ok'):BUSY?t('work'):'BlackoutMode',sub=DONE?t('ok_d'):t(I.installed||I.from?'upd':'new')+' '+I.version;
+const face='<b>'+title+'</b><span>'+esc(sub)+'</span>',M=document.getElementById('m');
+if(!M.firstChild)M.innerHTML='<div style="position:relative"><div class="cell"><div class="face" id="f1"></div><i id="fill"></i><div class="face top" id="f2" aria-hidden="true"></div></div><div class="cap" style="right:0;top:44px"></div></div><div id="body" style="display:contents"></div>';
+f1.innerHTML=face;f2.innerHTML=face;document.getElementById('fill').style.width=fill+'%';f2.style.clipPath='inset(0 '+(100-fill)+'% 0 0)';
+const box=(k,d)=>'<label><input type="checkbox" id="c_'+k+'"'+(O[k]?' checked':'')+(BUSY?' disabled':'')+'><span>'+t(k)+'</span>'+(d?'<small>'+t(d)+'</small>':'')+'</label>';
+body.innerHTML=DONE?'<div class="btns"><button class="pri" id="x">'+t('close')+'</button></div>':
+'<div>'+box('admin','admin_d')+box('auto')+box('desk')+'</div><div class="where">'+t('prog')+': '+esc(O.admin?I.adminDir:I.userDir)+'<br>'+t('set')+': AppData\\BlackoutMode<br>'+t('tab')+': '+t('docs')+'\\BlackoutMode'+(I.from?'<br><br>'+esc(t('move').replace('{d}',I.from)):'')+'</div>'+
+(ERR?'<div class="bad" role="alert">'+t(L['e_'+ERR]?'e_'+ERR:'e_any')+'</div>':'')+'<div class="btns"><button id="p" title="'+t('port_t')+'"'+(BUSY?' disabled':'')+'>'+t('port')+'</button><button class="pri" id="g"'+(BUSY?' disabled':'')+'>'+t('go')+'</button></div>';
+for(const k of['admin','auto','desk']){const e=document.getElementById('c_'+k);if(e)e.onchange=()=>{O[k]=e.checked;draw();document.getElementById('c_'+k).focus()}}
+const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onclick=f};
+on('x',()=>post('close'));on('g',()=>run('install',{admin:O.admin?'1':'0',auto:O.auto?'1':'0',desktop:O.desk?'1':'0'}));on('p',()=>run('portable',{}))}
+async function run(name,arg){BUSY=true;ERR='';draw();const r=await api('do/'+name,arg);if(r&&r.error)ERR=r.error;
+while(!ERR){await new Promise(f=>setTimeout(f,400));const p=await api('get/progress');if(p.err)ERR=p.err;else if(p.done){DONE=p.done;break}}
+BUSY=false;draw()}
+(async()=>{I=await api('get/setup');if(I.lang)LANG=I.lang;O={admin:I.admin,auto:I.auto,desk:false};draw();post('ready');setInterval(()=>post('alive'),3000)})();
+</script>
+</body>
+</html>

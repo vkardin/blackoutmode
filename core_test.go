@@ -502,15 +502,6 @@ func TestCleanAndStats(t *testing.T) {
 	}
 }
 
-func TestOldVersionFiles(t *testing.T) {
-	names := []string{"BlackoutMode-1.1.2.exe", "BlackoutMode-1.8.0-src.zip", "BlackoutMode-2.0.0.exe", "BlackoutMode-2.0.1.exe",
-		"BlackoutMode-2.1.0-src.zip", "BlackoutMode-old.exe", "BlackoutMode-1.2.exe", "config.ini", "log.txt", "BlackoutMode-1.5.0.exe.bak", "Other-1.0.0.exe"}
-	got := strings.Join(OldVersionFiles(names, "2.0.1"), ",")
-	if got != "BlackoutMode-1.1.2.exe,BlackoutMode-1.8.0-src.zip,BlackoutMode-2.0.0.exe" {
-		t.Errorf("OldVersionFiles: %s", got)
-	}
-}
-
 func TestBankFix(t *testing.T) {
 	c := bankCalib{CapWh: 150, MarkPct: -1}
 	left, c := BankFix(c, 90)
@@ -697,7 +688,7 @@ func TestVersionInResources(t *testing.T) {
 		t.Fatal("no version in main_windows.go")
 	}
 	v := m[1] + "." + m[2] + "." + m[3]
-	for _, want := range []string{"FILEVERSION " + m[1] + "," + m[2] + "," + m[3] + ",0", `"FileVersion", "` + v + `"`, `"ProductVersion", "` + v + `"`, "BlackoutMode-" + v + ".exe"} {
+	for _, want := range []string{"FILEVERSION " + m[1] + "," + m[2] + "," + m[3] + ",0", `"FileVersion", "` + v + `"`, `"ProductVersion", "` + v + `"`} {
 		if !strings.Contains(string(rc), want) {
 			t.Errorf("res/app.rc does not have %s", want)
 		}
