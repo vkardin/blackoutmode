@@ -10,7 +10,6 @@ import (
 	"math"
 	"os"
 	"os/exec"
-	"os/user"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -27,7 +26,7 @@ import (
 const (
 	appName  = "BlackoutMode"
 	appTitle = "Режим отключения"
-	version  = "3.2.1"
+	version  = "3.3.0"
 	wndClass = appName + "Window"
 )
 
@@ -790,49 +789,52 @@ type savedSetting struct {
 }
 
 type state struct {
-	Active          bool                      `json:"active"` // written by 1.0.0, kept in sync
-	Mode            string                    `json:"mode"`
-	Schemes         map[string][]savedSetting `json:"schemes"`
-	OverlayAC       string                    `json:"overlay_ac"`
-	OverlayDC       string                    `json:"overlay_dc"`
-	Brightness      int                       `json:"brightness"`
-	BrightnessSaved bool                      `json:"brightness_saved"`
-	FanPrev         int                       `json:"fan_prev"`
-	FanSaved        bool                      `json:"fan_saved"`
-	RefreshPrev     uint32                    `json:"refresh_prev"`
-	RefreshSaved    bool                      `json:"refresh_saved"`
-	RefreshPrevs    map[string]uint32         `json:"refresh_prevs,omitempty"` // frequency to put back, by display
-	LastDrawW       float64                   `json:"last_draw_w"`
-	Services        []string                  `json:"services,omitempty"` // stopped by blackout mode
-	BTOff           bool                      `json:"bt_off"`
-	WifiOff         bool                      `json:"wifi_off"`
-	LimitLifted     bool                      `json:"limit_lifted"`
-	OutageStart     string                    `json:"outage_start"`
-	OutagePct       int                       `json:"outage_pct"`
-	BankUsedWh      float64                   `json:"bank_used_wh"`
-	FirstRunDone    bool                      `json:"first_run_done"`
-	BankLeftWh      float64                   `json:"bank_left_wh"`
-	BankKnown       bool                      `json:"bank_known"`
-	BankMarkPct     *float64                  `json:"bank_mark_pct,omitempty"`  // charge the user gave last time
-	BankModelWh     float64                   `json:"bank_model_wh"`            // counted since then, without the factor
-	BankFactor      float64                   `json:"bank_factor,omitempty"`    // learned from the corrections
-	BankWeight      float64                   `json:"bank_weight,omitempty"`    // W*h of corrections behind the factor
-	Draws           map[string]float64        `json:"draws,omitempty"`          // remembered draw by kind of work, W
-	LastSeen        string                    `json:"last_seen,omitempty"`      // the last time the program was surely running
-	SeenNvidia      bool                      `json:"seen_nvidia,omitempty"`    // a separate NVIDIA card has been seen on this laptop
-	MeasureBaseW    float64                   `json:"measure_base_w,omitempty"` // the last comparison: draw without saving
-	MeasureSaveW    float64                   `json:"measure_save_w,omitempty"` // and with it
-	MeasureAt       string                    `json:"measure_at,omitempty"`
-	CleanLast       string                    `json:"clean_last,omitempty"`
-	CleanFreed      int64                     `json:"clean_freed,omitempty"`
-	Autoruns        []string                  `json:"autoruns,omitempty"`
-	SetupDone       bool                      `json:"setup_done"`
-	Games           []string                  `json:"games,omitempty"`          // full paths of the games seen so far
-	GPUPrefs        map[string]string         `json:"gpu_prefs,omitempty"`      // graphics choice to put back, by game path
-	TouchpadSaved   bool                      `json:"touchpad_saved,omitempty"` // the touchpad setting is changed for a game
-	TouchpadHad     bool                      `json:"touchpad_had,omitempty"`
-	TouchpadPrev    uint32                    `json:"touchpad_prev,omitempty"`
-	TouchpadLive    bool                      `json:"touchpad_live,omitempty"` // switched off through the live Windows 11 call
+	Active          bool                          `json:"active"` // written by 1.0.0, kept in sync
+	Mode            string                        `json:"mode"`
+	Schemes         map[string][]savedSetting     `json:"schemes"`
+	OverlayAC       string                        `json:"overlay_ac"`
+	OverlayDC       string                        `json:"overlay_dc"`
+	Brightness      int                           `json:"brightness"`
+	BrightnessSaved bool                          `json:"brightness_saved"`
+	FanPrev         int                           `json:"fan_prev"`
+	FanSaved        bool                          `json:"fan_saved"`
+	RefreshPrev     uint32                        `json:"refresh_prev"`
+	RefreshSaved    bool                          `json:"refresh_saved"`
+	RefreshPrevs    map[string]uint32             `json:"refresh_prevs,omitempty"` // frequency to put back, by display
+	LastDrawW       float64                       `json:"last_draw_w"`
+	Services        []string                      `json:"services,omitempty"` // stopped by blackout mode
+	BTOff           bool                          `json:"bt_off"`
+	WifiOff         bool                          `json:"wifi_off"`
+	LimitLifted     bool                          `json:"limit_lifted"`
+	OutageStart     string                        `json:"outage_start"`
+	OutagePct       int                           `json:"outage_pct"`
+	BankUsedWh      float64                       `json:"bank_used_wh"`
+	FirstRunDone    bool                          `json:"first_run_done"`
+	BankLeftWh      float64                       `json:"bank_left_wh"`
+	BankKnown       bool                          `json:"bank_known"`
+	BankMarkPct     *float64                      `json:"bank_mark_pct,omitempty"`  // charge the user gave last time
+	BankModelWh     float64                       `json:"bank_model_wh"`            // counted since then, without the factor
+	BankFactor      float64                       `json:"bank_factor,omitempty"`    // learned from the corrections
+	BankWeight      float64                       `json:"bank_weight,omitempty"`    // W*h of corrections behind the factor
+	Draws           map[string]float64            `json:"draws,omitempty"`          // remembered draw by kind of work, W
+	DrawDocks       map[string]map[string]float64 `json:"draw_docks,omitempty"`     // with which docks it was learned, as shares
+	Docks           map[string]dockSaved          `json:"docks,omitempty"`          // measured docks
+	DockIgnore      []string                      `json:"dock_ignore,omitempty"`    // hubs the user said are a part of the laptop
+	LastSeen        string                        `json:"last_seen,omitempty"`      // the last time the program was surely running
+	SeenNvidia      bool                          `json:"seen_nvidia,omitempty"`    // a separate NVIDIA card has been seen on this laptop
+	MeasureBaseW    float64                       `json:"measure_base_w,omitempty"` // the last comparison: draw without saving
+	MeasureSaveW    float64                       `json:"measure_save_w,omitempty"` // and with it
+	MeasureAt       string                        `json:"measure_at,omitempty"`
+	CleanLast       string                        `json:"clean_last,omitempty"`
+	CleanFreed      int64                         `json:"clean_freed,omitempty"`
+	Autoruns        []string                      `json:"autoruns,omitempty"`
+	SetupDone       bool                          `json:"setup_done"`
+	Games           []string                      `json:"games,omitempty"`          // full paths of the games seen so far
+	GPUPrefs        map[string]string             `json:"gpu_prefs,omitempty"`      // graphics choice to put back, by game path
+	TouchpadSaved   bool                          `json:"touchpad_saved,omitempty"` // the touchpad setting is changed for a game
+	TouchpadHad     bool                          `json:"touchpad_had,omitempty"`
+	TouchpadPrev    uint32                        `json:"touchpad_prev,omitempty"`
+	TouchpadLive    bool                          `json:"touchpad_live,omitempty"` // switched off through the live Windows 11 call
 }
 
 // tracked is the game or the video player the current automatic mode follows.
@@ -860,7 +862,8 @@ type thr struct {
 
 type app struct {
 	hwnd      uintptr
-	dir       string
+	dir       string // settings
+	tables    string // power.csv and outages.csv
 	cfg       Config
 	cfgMod    time.Time
 	st        state
@@ -868,6 +871,8 @@ type app struct {
 	lastTip   string
 	lastIcon  uintptr
 	taskbarUp uint32
+	msgShow   uintptr      // another copy was started: open the window
+	msgRemove uintptr      // the program is being removed
 	iconOff   bool         // the tray icon could not be added yet
 	acSince   time.Time    // when the charger appeared last
 	retSteps  []returnStep // settings still on their way back after an outage
@@ -915,6 +920,15 @@ type app struct {
 	widget        uintptr
 	fly           flyState
 	audio         audioCache
+	dock          dockInfo // the USB hubs connected now
+	dockNext      dockInfo // the last answer, not confirmed yet
+	dockSeen      bool
+	hubs          []usbHub
+	dockDue       bool // Windows said that the devices have changed
+	dockTold      string
+	dockRun       *dockRun
+	dockMode      string
+	dockErr       string
 	held          map[uint32]heldProc // background programs held back without power
 	heldLogged    string
 	stretched     string // the outage the user was told the charge may not last
@@ -937,9 +951,9 @@ type app struct {
 	quiet       bool        // no notifications: the mode is switched by the program itself
 	update      string
 	updTried    time.Time
+	updCheck    string // how the last check for updates went
 	autoSeen    bool
 	autoOn      bool
-	uiBroken    bool
 	panelClosed time.Time
 
 	mu   sync.Mutex
@@ -982,22 +996,7 @@ func (a *app) work(f func()) {
 	}
 }
 
-func pickDataDir() string {
-	exe, err := os.Executable()
-	if err == nil {
-		dir := filepath.Dir(exe)
-		probe := filepath.Join(dir, ".write-test")
-		if f, err := os.Create(probe); err == nil {
-			f.Close()
-			os.Remove(probe)
-			return dir
-		}
-	}
-	dir := filepath.Join(os.Getenv("APPDATA"), appName)
-	os.MkdirAll(dir, 0o755)
-	return dir
-}
-
+func (a *app) logPath() string   { return filepath.Join(here().Logs, "log.txt") }
 func (a *app) cfgPath() string   { return filepath.Join(a.dir, "config.ini") }
 func (a *app) statePath() string { return filepath.Join(a.dir, "state.json") }
 
@@ -1780,13 +1779,12 @@ func (a *app) modeKey() string {
 // cannot be measured (on external power): the draw remembered for this
 // kind of work, or the last one measured on battery.
 func (a *app) lastDraw() float64 {
-	if w := a.st.Draws[DrawKey(a.modeKey(), a.gpu)]; w > 1 {
-		return w
+	for _, k := range []string{DrawKey(a.modeKey(), a.gpu), a.modeKey()} {
+		if w := a.st.Draws[k]; w > 1 {
+			return a.withDock(k, w)
+		}
 	}
-	if w := a.st.Draws[a.modeKey()]; w > 1 {
-		return w
-	}
-	return a.st.LastDrawW
+	return a.withDock(lastShare, a.st.LastDrawW)
 }
 
 func (a *app) percent() int {
@@ -1808,6 +1806,7 @@ func (a *app) tick() {
 	a.lastTick = now
 	b, ok := readBattery()
 	a.bat, a.batOK = b, ok && b.BatteryPresent != 0
+	a.dockScan()
 	if w := a.lastDraw(); a.batOK && b.AcOnLine != 0 && a.st.Mode == modeBlackout && w > 1 && dt > 0 && dt < 0.02 {
 		// what the power bank has given: the work of the laptop plus battery charging
 		if r := float64(b.Rate) / 1000; b.Charging != 0 && r > 0 && r < 300 {
@@ -1846,6 +1845,7 @@ func (a *app) tick() {
 
 		rate := float64(b.Rate) / 1000 // W, negative while discharging
 		a.measureTick(rate)
+		a.dockTick(rate)
 		if ac == 0 {
 			if rate < -0.5 && rate > -300 {
 				a.draws = append(a.draws, -rate)
@@ -1858,6 +1858,8 @@ func (a *app) tick() {
 				}
 				if avg, ok := a.avgDraw(); ok && len(a.draws) >= 6 {
 					a.st.LastDrawW = avg
+					delete(a.st.DrawDocks, lastShare)
+					a.learnShare(lastShare)
 				}
 			}
 		} else {
@@ -1906,7 +1908,11 @@ func (a *app) tick() {
 				a.st.Draws = map[string]float64{}
 			}
 			k := DrawKey(a.modeKey(), a.gpu)
+			if a.st.Draws[k] < 1 {
+				delete(a.st.DrawDocks, k)
+			}
 			a.st.Draws[k] = LearnDraw(a.st.Draws[k], avg)
+			a.learnShare(k)
 		}
 	}
 	if a.ticks%60 == 0 || (a.ticks%12 == 0 && a.st.Mode == modeBlackout) {
@@ -2224,10 +2230,12 @@ func openRunKey() (uintptr, bool) {
 	return h, r == 0
 }
 
-func autostartCmd() string {
+func exePath() string {
 	exe, _ := os.Executable()
-	return `"` + exe + `"`
+	return exe
 }
+
+func autostartCmd() string { return `"` + exePath() + `"` }
 
 func autostartValue() (string, bool) {
 	h, ok := openRunKey()
@@ -2259,74 +2267,38 @@ func runHidden(name string, args ...string) (string, error) {
 	return strings.TrimSpace(oemText(out)), err
 }
 
-func taskExists() bool {
-	_, err := runHidden(schtasksExe(), "/Query", "/TN", appName)
-	return err == nil
-}
-
-func createTask() (string, bool) {
-	exe, err := os.Executable()
-	if err != nil {
-		return err.Error(), false
-	}
-	u, err := user.Current()
-	if err != nil {
-		return err.Error(), false
-	}
-	esc := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;")
-	xml := `<?xml version="1.0" encoding="UTF-16"?>
-<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>` + esc.Replace(u.Username) + `</UserId></LogonTrigger></Triggers>
-  <Principals><Principal id="Author"><UserId>` + esc.Replace(u.Username) + `</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
-  <Settings>
-    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
-    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
-    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
-    <AllowHardTerminate>true</AllowHardTerminate>
-    <StartWhenAvailable>false</StartWhenAvailable>
-    <AllowStartOnDemand>true</AllowStartOnDemand>
-    <Enabled>true</Enabled>
-    <Hidden>false</Hidden>
-    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
-    <Priority>5</Priority>
-  </Settings>
-  <Actions Context="Author"><Exec><Command>` + esc.Replace(exe) + `</Command></Exec></Actions>
-</Task>`
-	buf := []byte{0xFF, 0xFE}
-	for _, c := range utf16.Encode([]rune(strings.ReplaceAll(xml, "\n", "\r\n"))) {
-		buf = append(buf, byte(c), byte(c>>8))
-	}
-	tmp := filepath.Join(os.TempDir(), appName+"-task.xml")
-	if err := os.WriteFile(tmp, buf, 0o600); err != nil {
-		return err.Error(), false
-	}
-	defer os.Remove(tmp)
-	out, err := runHidden(schtasksExe(), "/Create", "/TN", appName, "/XML", tmp, "/F")
-	return out, err == nil
-}
-
 func autostartOn() bool {
 	if _, ok := autostartValue(); ok {
 		return true
 	}
-	return taskExists()
+	return taskNow().Logon
 }
 
 func (a *app) toggleAutostart() {
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	t := taskNow()
+	if t.Exists && !a.elevated {
+		msgBox("Автозапуск настроен с правами администратора. Чтобы его изменить, перезапустите приложение с правами администратора (кнопка в окне программы, «Обзор»).", mbIconInfo)
+		return
+	}
 	if autostartOn() {
 		setAutostart(false)
-		if taskExists() {
-			if !a.elevated {
-				msgBox("Автозапуск настроен с правами администратора. Чтобы его выключить, перезапустите приложение с правами администратора (кнопка в окне программы, «Обзор»).", mbIconInfo)
-				return
-			}
+		switch {
+		case t.Exists && here().Kind == kindInstall:
+			// the task stays without its trigger: it still starts the program with rights
+			out, ok := createTask(exe, "", false)
+			a.log("autostart switched off: %v %s", ok, out)
+		case t.Exists:
 			out, err := runHidden(schtasksExe(), "/Delete", "/TN", appName, "/F")
 			a.log("autostart task removed: %v %s", err == nil, out)
 		}
 		return
 	}
-	if a.elevated {
-		out, ok := createTask()
+	if t.Exists || a.elevated && here().Kind == kindPortable {
+		out, ok := createTask(exe, "", true)
 		a.log("autostart task created: %v %s", ok, out)
 		if !ok {
 			msgBox("Не удалось создать задачу автозапуска. Подробности в журнале.", mbIconWarning)
@@ -2338,7 +2310,36 @@ func (a *app) toggleAutostart() {
 	}
 }
 
+// fixAutostart keeps autostart pointing at this file. A portable copy never
+// takes it away from an installed one.
+func (a *app) fixAutostart() {
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	v, run := autostartValue()
+	other := func(p string) bool {
+		return here().Kind == kindPortable && exists(p) && placesOf(filepath.Dir(p)).Kind == kindInstall
+	}
+	if run && !other(strings.Trim(v, `"`)) && !strings.EqualFold(v, autostartCmd()) {
+		setAutostart(true)
+	}
+	if !a.elevated {
+		return
+	}
+	t := taskNow()
+	if t.Exists && !samePath(t.Exe, exe) && !other(t.Exe) {
+		out, ok := createTask(exe, "", t.Logon)
+		a.log("the task points at this file now: %v %s", ok, out)
+	}
+}
+
 func setAutostart(on bool) bool {
+	exe, _ := os.Executable()
+	return setAutostartTo(on, exe)
+}
+
+func setAutostartTo(on bool, exe string) bool {
 	h, ok := openRunKey()
 	if !ok {
 		return false
@@ -2348,7 +2349,7 @@ func setAutostart(on bool) bool {
 		pRegDeleteValue.Call(h, uintptr(unsafe.Pointer(u16(appName))))
 		return true
 	}
-	u := utf16.Encode([]rune(autostartCmd()))
+	u := utf16.Encode([]rune(`"` + exe + `"`))
 	u = append(u, 0)
 	r, _, _ := pRegSetValueEx.Call(h, uintptr(unsafe.Pointer(u16(appName))), 0, 1,
 		uintptr(unsafe.Pointer(&u[0])), uintptr(len(u)*2))
@@ -2514,7 +2515,7 @@ func (a *app) showMenu() {
 	case id == idLists:
 		exec.Command("notepad.exe", a.cfgPath()).Start()
 	case id == idLog:
-		exec.Command("notepad.exe", filepath.Join(a.dir, "log.txt")).Start()
+		exec.Command("notepad.exe", a.logPath()).Start()
 	case id == idExit:
 		a.exit()
 	case id >= idHogBase && id < idHogBase+len(hogs):
@@ -2600,6 +2601,10 @@ func wndProc(hwnd, msg, wparam, lparam uintptr) uintptr {
 			a.trayClick(true)
 		}
 		return 0
+	case 0x0219: // WM_DEVICECHANGE
+		if a != nil {
+			a.dockDue = true
+		}
 	case wmPost:
 		a.drain()
 		return 0
@@ -2618,6 +2623,13 @@ func wndProc(hwnd, msg, wparam, lparam uintptr) uintptr {
 	case wmDestroy:
 		pPostQuitMessage.Call(0)
 		return 0
+	}
+	if a != nil && a.hwnd != 0 && msg == a.msgShow {
+		return a.onShow(wparam == 1, int(lparam))
+	}
+	if a != nil && a.hwnd != 0 && msg == a.msgRemove {
+		a.onRemove()
+		return 1
 	}
 	if a != nil && a.taskbarUp != 0 && uint32(msg) == a.taskbarUp {
 		a.lastTip, a.lastIcon = "", 0
@@ -2693,6 +2705,26 @@ func main() {
 	if len(os.Args) == 3 && strings.HasPrefix(os.Args[1], "--ui=") {
 		os.Exit(runUI(strings.TrimPrefix(os.Args[1], "--ui="), os.Args[2]))
 	}
+	flag := ""
+	if len(os.Args) > 1 {
+		flag = os.Args[1]
+	}
+	switch {
+	case flag == "--setup-admin" && len(os.Args) == 4:
+		os.Exit(exitCode(adminInstall(os.Args[2], os.Args[3] == "1")))
+	case flag == "--uninstall-admin":
+		os.Exit(exitCode(adminRemove()))
+	case flag == "--uninstall":
+		runUninstall()
+		return
+	case here().Kind == kindSetup:
+		runSetup()
+		return
+	case showRunning():
+		return
+	case flag != "--task" && !isElevated() && startByTask():
+		return
+	}
 	runtime.LockOSThread()
 
 	mname := u16("Local\\" + appName + "-single-instance")
@@ -2713,8 +2745,8 @@ func main() {
 
 	a := &app{prevAC: -1, jobs: make(chan func(), 16), declined: map[uint32]bool{}, elevated: isElevated()}
 	theApp = a
-	a.dir = pickDataDir()
-	logPath := filepath.Join(a.dir, "log.txt")
+	a.dir, a.tables = here().Data, here().Tables
+	logPath := a.logPath()
 	if data, err := os.ReadFile(logPath); err == nil && len(data) > 400*1024 {
 		os.WriteFile(logPath, TrimLog(data, 400*1024, 150*1024), 0o644)
 	}
@@ -2764,8 +2796,11 @@ func main() {
 
 	tb, _, _ := pRegisterWindowMsg.Call(uintptr(unsafe.Pointer(u16("TaskbarCreated"))))
 	a.taskbarUp = uint32(tb)
+	a.msgShow, a.msgRemove = msgNumber("Show"), msgNumber("Remove")
 	if a.elevated && pChangeMsgFilterEx.Find() == nil {
 		pChangeMsgFilterEx.Call(hwnd, tb, 1, 0) // let Explorer tell us the taskbar was recreated
+		pChangeMsgFilterEx.Call(hwnd, a.msgShow, 1, 0)
+		pChangeMsgFilterEx.Call(hwnd, a.msgRemove, 1, 0)
 	}
 
 	if b, ok := readBattery(); ok {
@@ -2773,7 +2808,7 @@ func main() {
 	}
 
 	if a.st.Draws == nil {
-		if p, err := os.ReadFile(filepath.Join(a.dir, "power.csv")); err == nil {
+		if p, err := os.ReadFile(filepath.Join(a.tables, "power.csv")); err == nil {
 			a.st.Draws = SeedDraws(string(p))
 		}
 	}
@@ -2814,23 +2849,15 @@ func main() {
 		a.touchpadRestore()
 		a.saveState()
 	}
-	// Autostart keeps pointing at this file after an update.
-	if a.elevated {
-		if _, run := autostartValue(); run || taskExists() {
-			out, ok := createTask()
-			a.log("autostart moved to an elevated task: %v %s", ok, out)
-			if ok {
-				setAutostart(false)
-			}
-		}
-	} else if v, ok := autostartValue(); ok && !strings.EqualFold(v, autostartCmd()) {
-		setAutostart(true)
-	}
+	a.fixAutostart()
 
 	a.addIcon()
 	a.createWidget(inst)
 	a.createFly(inst)
 	a.setHotkey()
+	if here().Kind == kindInstall {
+		a.work(func() { registerProgram(filepath.Join(filepath.Dir(exePath()), exeName)) }) // the version in the list of programs
+	}
 	a.startupReport()
 	a.probeChargeLimit()
 	a.detectCaps()

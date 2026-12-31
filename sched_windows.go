@@ -208,7 +208,7 @@ func (a *app) powerLog() {
 	if a.ticks%12 != 0 || !ok || a.onAC() {
 		return
 	}
-	path := filepath.Join(a.dir, "power.csv")
+	path := filepath.Join(a.tables, "power.csv")
 	head := ""
 	if _, err := os.Stat(path); err != nil {
 		head = "\xef\xbb\xbfвремя;режим;расход, Вт;заряд, %;видеокарта\r\n"

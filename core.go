@@ -278,29 +278,6 @@ func NewerVersion(tag, cur string) bool {
 	return false
 }
 
-// OldVersionFiles picks, among the file names of the program's folder, the
-// copies and source archives of versions older than cur.
-func OldVersionFiles(names []string, cur string) []string {
-	var out []string
-	for _, n := range names {
-		rest, ok := strings.CutPrefix(n, "BlackoutMode-")
-		if !ok {
-			continue
-		}
-		ver, ok := strings.CutSuffix(rest, ".exe")
-		if !ok {
-			ver, ok = strings.CutSuffix(rest, "-src.zip")
-		}
-		if !ok || strings.Count(ver, ".") != 2 || strings.Trim(ver, "0123456789.") != "" {
-			continue
-		}
-		if NewerVersion(cur, ver) {
-			out = append(out, n)
-		}
-	}
-	return out
-}
-
 // bankCalib is what is known about the power bank between two corrections.
 type bankCalib struct {
 	CapWh   float64 // usable capacity from the settings

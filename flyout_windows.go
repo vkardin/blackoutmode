@@ -528,6 +528,9 @@ func (a *app) drawFly(place bool) bool {
 		}
 		lines = append(lines, line{"bank", s, "Уточнить", flyOrange})
 	}
+	if s := a.dockText(); s != "" && (a.st.Mode == modeBlackout || !a.onAC()) {
+		lines = append(lines, line{"", "USB-хаб " + s, "", wGrey})
+	}
 	if hp := a.headphones(); hp != "" {
 		lines = append(lines, line{"", "Наушники: " + hp, "", wGrey})
 	}
@@ -668,7 +671,11 @@ func (a *app) flyAction(id string) {
 		switch {
 		case a.update != "" && a.updateRel.URL != "":
 			if err := a.selfUpdate(); err != nil && err.Error() != "busy" {
-				a.balloon("Обновиться не получилось", err.Error(), true)
+				msg := err.Error()
+				if msg == "admin" {
+					msg = "Нужны права администратора: перезапусти программу с ними, кнопка есть в окне на странице «Обзор»."
+				}
+				a.balloon("Обновиться не получилось", msg, true)
 			}
 			a.refresh()
 		case a.update != "":

@@ -16,6 +16,10 @@ func (e *Chromium) Resize() {
 
 	var bounds w32.Rect
 	w32.User32GetClientRect.Call(e.hwnd, uintptr(unsafe.Pointer(&bounds)))
+	bounds.Top += e.Top
+	if bounds.Bottom < bounds.Top {
+		bounds.Bottom = bounds.Top
+	}
 
 	words := (*[2]uintptr)(unsafe.Pointer(&bounds))
 	e.controller.vtbl.PutBounds.Call(

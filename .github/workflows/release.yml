@@ -67,4 +67,4 @@ jobs:
         run: |
           # rebuilding the same version replaces the release and moves the tag to this commit
           if gh release view "v$VERSION" >/dev/null 2>&1; then gh release delete "v$VERSION" --cleanup-tag -y; fi
-          gh release create "v$VERSION" "dist/BlackoutMode-$VERSION.exe" "dist/BlackoutMode-$VERSION.exe.sha256" --target "$GITHUB_SHA" --title "BlackoutMode $VERSION" --notes-file notes.md
+          gh release create "v$VERSION" "dist/BlackoutMode-$VERSION.exe" "dist/BlackoutMode-$VERSION.exe.sha256" "dist/BlackoutMode-$VERSION-portable.zip" --target "$GITHUB_SHA" --title "BlackoutMode $VERSION" --notes-file notes.md

@@ -65,6 +65,7 @@ type Config struct {
 
 	AutorunWatch bool
 	BankWarn     bool
+	HubTip       bool
 	TgToken      string
 	TgChat       string
 	UpdateRepo   string
@@ -150,6 +151,7 @@ func DefaultConfig() Config {
 		AutorunWatch: true,
 		UpdateCheck:  true,
 		BankWarn:     true,
+		HubTip:       true,
 		Lang:         "ru",
 		Click:        "panel",
 		CleanOld:     true,
@@ -356,6 +358,8 @@ func ParseConfig(text string) Config {
 			c.AutorunWatch = parseBool(val, c.AutorunWatch)
 		case "bank_warn":
 			c.BankWarn = parseBool(val, c.BankWarn)
+		case "hub_tip":
+			c.HubTip = parseBool(val, c.HubTip)
 		case "tg_token":
 			c.TgToken = val
 		case "tg_chat":
@@ -536,6 +540,8 @@ func (c Config) Serialize() string {
 	w("auto_return = %s", b2s(c.AutoReturn))
 	w("# Напоминать зарядить павербанк перед отключением, если в нём меньше половины.")
 	w("bank_warn = %s", b2s(c.BankWarn))
+	w("# Без света один раз сказать, сколько тратит подключённый USB-хаб.")
+	w("hub_tip = %s", b2s(c.HubTip))
 	w("")
 	w("# ---------- Профили ----------")
 	w("# Сборка: полная мощность на зарядке, пока работает программа из списка build.")
