@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -56,6 +57,8 @@ func demoGame() {
 // The overlay over a real picture: BM_HUD=folder go test -run Overlay .
 // Needs administrator rights.
 func TestOverlay(t *testing.T) {
+	runtime.LockOSThread() // windows belong to their thread
+	defer runtime.UnlockOSThread()
 	if os.Getenv("BM_DEMO") != "" {
 		demoGame()
 		return
@@ -87,9 +90,16 @@ func TestOverlay(t *testing.T) {
 	a.hwnd, _, _ = pCreateWindowEx.Call(0, uintptr(unsafe.Pointer(cls)), 0, 0, 0, 0, 0, 0, 0, 0, inst, 0)
 	a.createWidget(inst)
 
+	peek := user32.NewProc("PeekMessageW")
 	pump := func(d time.Duration) {
-		for end := time.Now().Add(d); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
-			a.drain()
+		for end := time.Now().Add(d); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+			var m msgT
+			for {
+				if r, _, _ := peek.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0, 1); r == 0 {
+					break
+				}
+				pDispatchMessage.Call(uintptr(unsafe.Pointer(&m)))
+			}
 		}
 	}
 	a.track = &tracked{Kind: modeGame, PID: uint32(game.Process.Pid)}
