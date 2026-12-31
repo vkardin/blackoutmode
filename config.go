@@ -40,6 +40,13 @@ type Config struct {
 	WidgetScale   int      // per cent
 	WidgetShow    []string // time, bars, sub, schedule, timeline
 
+	Hud        string // the overlay in games: "off", "auto" (not when Steam shows its own) or "on"
+	HudCorner  string
+	HudOpacity int
+	HudScale   int
+	HudShow    []string // fps, cpu, gpu, total
+	ChargerW   int      // what the charger can give, 0 when not known
+
 	GameMode     bool
 	GameTurbo    bool
 	GameThermal  bool
@@ -124,6 +131,12 @@ func DefaultConfig() Config {
 		WidgetOpacity: 85,
 		WidgetScale:   100,
 		WidgetShow:    []string{"time", "bars", "sub", "schedule", "timeline"},
+
+		Hud:        "auto",
+		HudCorner:  "tl",
+		HudOpacity: 70,
+		HudScale:   100,
+		HudShow:    []string{"fps", "cpu", "gpu", "total"},
 
 		GameMode:     true,
 		GameTurbo:    true,
@@ -292,6 +305,28 @@ func ParseConfig(text string) Config {
 			}
 		case "widget_show":
 			c.WidgetShow = parseList(val)
+		case "hud":
+			if v := strings.ToLower(val); v == "off" || v == "auto" || v == "on" {
+				c.Hud = v
+			}
+		case "hud_corner":
+			if v := strings.ToLower(val); v == "tl" || v == "tr" || v == "bl" || v == "br" {
+				c.HudCorner = v
+			}
+		case "hud_opacity":
+			if n, err := strconv.Atoi(val); err == nil {
+				c.HudOpacity = clamp(n, 30, 100)
+			}
+		case "hud_scale":
+			if n, err := strconv.Atoi(val); err == nil {
+				c.HudScale = clamp(n, 70, 200)
+			}
+		case "hud_show":
+			c.HudShow = parseList(val)
+		case "charger_w":
+			if n, err := strconv.Atoi(val); err == nil {
+				c.ChargerW = clamp(n, 0, 400)
+			}
 		case "schedule":
 			c.Schedule = parseBool(val, c.Schedule)
 		case "region":
@@ -507,6 +542,18 @@ func (c Config) Serialize() string {
 	w("# Не включать игровой режим, если Lenovo сообщает о слабой зарядке.")
 	w("# Нужны права администратора. Сначала проверьте по журналу, что значения верные.")
 	w("strict_charger = %s", b2s(c.StrictCharger))
+	w("")
+	w("# Строка с показателями поверх игры: off - нет, auto - если Steam не показывает свою, on - всегда.")
+	w("hud = %s", c.Hud)
+	w("# Угол экрана: tl, tr, bl, br.")
+	w("hud_corner = %s", c.HudCorner)
+	w("# Непрозрачность, от 30 до 100, и размер в процентах, от 70 до 200.")
+	w("hud_opacity = %d", c.HudOpacity)
+	w("hud_scale = %d", c.HudScale)
+	w("# Что показывать: fps, cpu, gpu, total (расход всего ноутбука, расчёт).")
+	w("hud_show = %s", j(c.HudShow))
+	w("# Мощность блока питания, Вт. 0 - не показывать.")
+	w("charger_w = %d", c.ChargerW)
 	w("")
 	w("# ---------- Игра без света ----------")
 	w("# Если игра запущена при включённом режиме отключения: экономия остаётся,")

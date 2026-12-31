@@ -59,6 +59,8 @@ func (a *app) createWidget(inst uintptr) {
 		a.log("widget: CreateWindowEx failed: %v", err)
 	}
 	a.widget = h
+	a.hudWin, _, _ = pCreateWindowEx.Call(ex, uintptr(unsafe.Pointer(cls)), uintptr(unsafe.Pointer(u16(appTitle))),
+		0x80000000, 0, 0, 0, 0, 0, 0, inst, 0)
 }
 
 func (a *app) widgetWanted() bool {
