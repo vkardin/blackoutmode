@@ -39,7 +39,7 @@ Shot 'old'
 Copy-Item $new "$docs\BlackoutMode-$ver.exe"
 Start-Process "$docs\BlackoutMode-$ver.exe"
 $h=Win 'BlackoutMode setup' 40;Ok 'setup window opens' ($h -ne [IntPtr]::Zero);Start-Sleep 8;Shot 'setup'
-$r=[W]::Rect($h);[W]::Click([int](($r.L+$r.Rt)/2+60),$r.B-52);Start-Sleep 1;Shot 'setup-busy'
+$r=[W]::Rect($h);[W]::Click($r.L+41,$r.T+291);Shot 'boxes';[W]::Click([int](($r.L+$r.Rt)/2+60),$r.B-52);Start-Sleep 1;Shot 'setup-busy'
 $pf="$env:ProgramFiles\BlackoutMode";$app="$env:APPDATA\BlackoutMode"
 for($i=0;$i -lt 60;$i++){$t=Trays|?{$_.ExecutablePath -like "$pf*"};if($t){break};Start-Sleep 1}
 Start-Sleep 6;Shot 'installed'
@@ -78,12 +78,27 @@ Start-Sleep 2;Shot 'page-dead';[W]::SetForegroundWindow($m)|Out-Null;$r=[W]::Rec
 Start-Sleep 32;Shot 'page-back'
 $m=Win 'BlackoutMode' 1;[W]::SetForegroundWindow($m)|Out-Null;$r=[W]::Rect($m);[W]::Click($r.Rt-22,$r.T+17);Ok 'close' (Gone 'BlackoutMode')
 Copy-Item "$app\logs" shots\logs -Recurse -Force
+# a start without rights: the task gives them, no question
+Trays|%{Stop-Process -Id $_.ProcessId -Force};Start-Sleep 2
+runas /trustlevel:0x20000 "`"$pf\BlackoutMode.exe`"";Start-Sleep 14
+$t=Trays;Ok "started without rights, runs by the task: $($t.CommandLine)" (@($t).Count -eq 1 -and "$($t.CommandLine)" -match '--task')
+Ok 'and has them' ((Get-Content "$app\logs\log.txt" -Tail 60 | sls 'started, administrator' | select -Last 1) -match 'administrator=true')
+runas /trustlevel:0x20000 "`"$pf\BlackoutMode.exe`"";$m=Win 'BlackoutMode' 20;Ok 'a click without rights opens the window of the running copy' ($m -ne [IntPtr]::Zero -and (Trays).Count -le 1);Start-Sleep 5
 # removing
 $k=[W]::FindWindow('BlackoutModeUI','BlackoutMode');Start-Process "$pf\BlackoutMode.exe" '--uninstall';Start-Sleep 3;Shot 'uninstall'
-[System.Windows.Forms.SendKeys]::SendWait('{ENTER}');Start-Sleep 22;Shot 'uninstalled';[System.Windows.Forms.SendKeys]::SendWait('{ENTER}');Start-Sleep 6
+[System.Windows.Forms.SendKeys]::SendWait('{ENTER}');Start-Sleep 22;Shot 'uninstalled';[System.Windows.Forms.SendKeys]::SendWait('{ENTER}');Start-Sleep 9
 Ok 'program removed' (-not (Test-Path $pf));schtasks /Query /TN BlackoutMode 2>$null|Out-Null;Ok 'task removed' ($LASTEXITCODE -ne 0)
 Ok 'settings removed, tables stay' (-not (Test-Path $app) -and (Test-Path "$docs\outages.csv"))
 Ok 'not in the list of programs' (-not (Test-Path HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BlackoutMode));Ok 'nothing runs' ((Trays).Count -eq 0)
+# ordinary install, no administrator box
+Copy-Item $new "$env:TEMP\bm.exe" -Force;runas /trustlevel:0x20000 "$env:TEMP\bm.exe";$h=Win 'BlackoutMode setup' 30;Start-Sleep 7
+[W]::SetForegroundWindow($h)|Out-Null;$r=[W]::Rect($h);[W]::Click($r.L+41,$r.T+209);Shot 'user-setup';[W]::Click([int](($r.L+$r.Rt)/2+60),$r.B-52)
+$ul="$env:LOCALAPPDATA\Programs\BlackoutMode";for($i=0;$i -lt 40;$i++){$t=Trays|?{$_.ExecutablePath -like "$ul*"};if($t){break};Start-Sleep 1};Start-Sleep 4;Shot 'user-installed'
+Ok 'ordinary install runs from AppData' ([bool]$t);schtasks /Query /TN BlackoutMode 2>$null|Out-Null;Ok 'without a task' ($LASTEXITCODE -ne 0)
+Ok 'autostart in the registry' ((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).BlackoutMode -eq "`"$ul\BlackoutMode.exe`"")
+Start-Process "$ul\BlackoutMode.exe" '--uninstall';Start-Sleep 3;[System.Windows.Forms.SendKeys]::SendWait('{ENTER}');Start-Sleep 14;[System.Windows.Forms.SendKeys]::SendWait('{ENTER}');Start-Sleep 9
+Ok 'ordinary copy removed' (-not (Test-Path $ul) -and (Trays).Count -eq 0)
+$s=Win 'BlackoutMode setup' 1;if($s -ne [IntPtr]::Zero){$r=[W]::Rect($s);[W]::SetForegroundWindow($s)|Out-Null;[W]::Click($r.Rt-22,$r.T+17)}
 # portable
 Expand-Archive (gci dist\*portable.zip)[0].FullName "$env:TEMP\Флешка" -Force;$p="$env:TEMP\Флешка\BlackoutMode"
 Start-Process "$p\BlackoutMode.exe";Win $null 20 'BlackoutModeWindow'|Out-Null;Start-Sleep 8;Shot 'portable'

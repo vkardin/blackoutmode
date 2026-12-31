@@ -331,7 +331,9 @@ func removeHome(dir string) {
 	cmd := exec.Command(filepath.Join(sys, "cmd.exe"))
 	cmd.Dir = sys
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow,
-		CmdLine: `cmd.exe /d /c "ping -n 4 127.0.0.1 >nul & del /q ` + q(exeName) + " " + q(appID+".old.exe") + " " + q(appID+".new.exe") + ` & rmdir "` + dir + `""`}
+		// this very file is in use until the last message is closed, so it is tried again and again
+		CmdLine: `cmd.exe /d /c "for /l %i in (1,1,300) do @(ping -n 3 127.0.0.1 >nul & del /q ` + q(exeName) + " " + q(appID+".old.exe") + " " + q(appID+".new.exe") +
+			` 2>nul & if not exist ` + q(exeName) + ` (rmdir "` + dir + `" & exit))"`}
 	cmd.Start()
 }
 

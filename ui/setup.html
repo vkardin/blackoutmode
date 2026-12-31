@@ -17,7 +17,6 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 html{color-scheme:dark}
-html.light{color-scheme:light}
 body{background:var(--bg);color:var(--txt);font:14px/1.45 Onest,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;user-select:none}
 main{min-height:100%;padding:4px 32px 28px;display:flex;flex-direction:column;gap:18px}
 /* the program's own picture: a cell that fills up while the files are put in place */
@@ -47,7 +46,6 @@ button:disabled{opacity:.5;cursor:default}
 <main id="m"></main>
 <script>
 const Q=new URLSearchParams(location.search),TOKEN=Q.get('t')||'',WV=window.chrome&&window.chrome.webview,post=m=>{if(WV)WV.postMessage(m)};
-if(matchMedia('(prefers-color-scheme: light)').matches){document.documentElement.classList.add('light');post('theme:light')}
 let LANG=(navigator.language||'ru').slice(0,2);
 const L={
 new:['Установка','Встановлення','Setup'],upd:['Обновление','Оновлення','Update'],
