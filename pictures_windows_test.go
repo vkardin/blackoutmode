@@ -72,6 +72,10 @@ func TestPictures(t *testing.T) {
 		name = "widget" + c.name[5:]
 		c.a.drawWidget(WidgetView(c.a.widgetInput(), c.a.schedStatus(), c.a.schedAhead(widgetAheadHours), now), c.a.widgetBars())
 	}
+	name = "hud"
+	low.widgetKey = ""
+	low.drawHud(HudView(hudSample{FPS: 58, CPULoad: 45, CPUW: 44, GPULoad: 97, GPUTemp: 71, GPUW: 80, TotalW: 145},
+		low.cfg.HudShow, 230), rect{0, 0, 1920, 1080})
 	for kind := 0; kind < 4; kind++ {
 		name = "badge-" + string(rune('0'+kind))
 		onPaint(RenderIcon(64, kind), 64, 64)

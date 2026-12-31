@@ -26,7 +26,7 @@ import (
 const (
 	appName  = "BlackoutMode"
 	appTitle = "Режим отключения"
-	version  = "3.3.0"
+	version  = "3.4.0"
 	wndClass = appName + "Window"
 )
 
@@ -934,6 +934,11 @@ type app struct {
 	stretched     string // the outage the user was told the charge may not last
 	sched         schedCtl
 	widgetKey     string
+	hudWin        uintptr
+	hud           *hudRun
+	hudDone       chan struct{} // closed when the last run has let everything go
+	hudShown      bool
+	hudKey        string
 	widgetErr     bool
 
 	caps        caps
@@ -2185,6 +2190,7 @@ func (a *app) addIcon() {
 }
 
 func (a *app) refresh() {
+	a.hudSync()
 	a.updateWidget()
 	a.updateFly()
 	tip, icon := a.tipText(), a.curIcon()
@@ -2558,6 +2564,13 @@ func (a *app) shutdown() {
 	a.releaseBackground()
 	closeUIWindows()
 	a.leaveTrack("app is closing")
+	a.hudSync()
+	if a.hudDone != nil { // the frame session must not outlive the program
+		select {
+		case <-a.hudDone:
+		case <-time.After(3 * time.Second):
+		}
+	}
 	a.saveState()
 	a.removeIcon()
 	a.log("exit")

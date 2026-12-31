@@ -1,0 +1,29 @@
+name: Check on Windows
+on:
+  push:
+    branches: ["check-*"]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version: "1.24", cache: false}
+      - shell: bash
+        env: {BM_PICTURES: shots, BM_HUD: shots}
+        run: |
+          mkdir -p shots; export BM_HUD="$(cygpath -w "$PWD/shots")"
+          go test -v -run 'Pictures|Overlay|Hud|Steam|FrameRate' . 2>&1 | tee shots/report.txt; exit ${PIPESTATUS[0]}
+      - name: Keep the pictures
+        if: always()
+        shell: bash
+        run: |
+          mkdir pub && cp -r shots pub/ && cd pub
+          git init -q -b smoke
+          git config user.name "vKardin"
+          git config user.email "63503018+vkardin@users.noreply.github.com"
+          git add -A && git commit -qm "Pictures ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" smoke
