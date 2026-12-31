@@ -68,7 +68,7 @@ $z=[W]::Rect($m);[W]::Click($z.Rt-76,$z.T+25);Ok 'restore' (-not [W]::IsZoomed($
 $r=[W]::Rect($m);[W]::Click($r.Rt-122,$r.T+17);Ok 'minimize' ([W]::IsIconic($m));[W]::ShowWindow($m,9)|Out-Null;Start-Sleep 1
 $r=[W]::Rect($m);[W]::SetCursorPos($r.L+400,$r.T+17)|Out-Null;[W]::mouse_event(2,0,0,0,0);Start-Sleep -Milliseconds 200;foreach($d in 10,30,60){[W]::SetCursorPos($r.L+400-$d,$r.T+17+$d)|Out-Null;Start-Sleep -Milliseconds 100};[W]::mouse_event(4,0,0,0,0);Start-Sleep 1
 $q=[W]::Rect($m);Ok "drag by the title bar ($($q.L-$r.L),$($q.T-$r.T))" ($q.L -ne $r.L)
-$r=$q;$y=[int](($r.T+$r.B)/2);[W]::SetCursorPos($r.L-4,$y)|Out-Null;[W]::mouse_event(2,0,0,0,0);Start-Sleep -Milliseconds 200;foreach($d in 10,30,60){[W]::SetCursorPos($r.L-4+$d,$y)|Out-Null;Start-Sleep -Milliseconds 100};[W]::mouse_event(4,0,0,0,0);Start-Sleep 1
+[W]::MoveWindow($m,90,30,900,640,$true)|Out-Null;Start-Sleep 1;$r=[W]::Rect($m);$y=[int](($r.T+$r.B)/2);[W]::SetCursorPos($r.L-4,$y)|Out-Null;[W]::mouse_event(2,0,0,0,0);Start-Sleep -Milliseconds 200;foreach($d in 10,30,60){[W]::SetCursorPos($r.L-4+$d,$y)|Out-Null;Start-Sleep -Milliseconds 100};[W]::mouse_event(4,0,0,0,0);Start-Sleep 1
 $q=[W]::Rect($m);Ok "resize by the edge ($($q.Rt-$q.L-$r.Rt+$r.L))" (($q.Rt-$q.L) -ne ($r.Rt-$r.L))
 [W]::MoveWindow($m,20,20,900,640,$true)|Out-Null;Start-Sleep 1
 # the window process dies: it comes back as our own window
