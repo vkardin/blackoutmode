@@ -43,14 +43,16 @@ type cpuMeter struct {
 	idle, total    int64
 }
 
-func openCPUMeter() (*cpuMeter, uintptr) {
+const cpuPowerPath = `\Energy Meter(RAPL_Package0_PKG)\Power`
+
+func openCPUMeter(path string) (*cpuMeter, uintptr) {
 	m := &cpuMeter{}
 	m.load()
 	if r, _, _ := pPdhOpenQuery.Call(0, 0, uintptr(unsafe.Pointer(&m.query))); r != 0 {
 		m.query = 0
 		return m, r
 	}
-	r, _, _ := pPdhAddEnglish.Call(m.query, uintptr(unsafe.Pointer(u16(`\Energy Meter(RAPL_Package0_PKG)\Power`))), 0,
+	r, _, _ := pPdhAddEnglish.Call(m.query, uintptr(unsafe.Pointer(u16(path))), 0,
 		uintptr(unsafe.Pointer(&m.counter)))
 	if r != 0 {
 		m.close()
@@ -68,23 +70,33 @@ func (m *cpuMeter) close() {
 }
 
 func (m *cpuMeter) watts() float64 {
+	if v, code := m.value(); code == 0 {
+		if w := v / 1000; w > 0.3 && w < 400 { // the counter is in milliwatts
+			return w
+		}
+	}
+	return 0
+}
+
+// value is the plain figure of the counter, with the error of the system.
+func (m *cpuMeter) value() (float64, uintptr) {
 	if m.query == 0 {
-		return 0
+		return 0, 1
 	}
 	if r, _, _ := pPdhCollect.Call(m.query); r != 0 {
-		return 0
+		return 0, r
 	}
 	var v struct {
 		Status uint32
 		Value  float64
 	}
-	if r, _, _ := pPdhFormattedValue.Call(m.counter, 0x200, 0, uintptr(unsafe.Pointer(&v))); r != 0 || v.Status > 1 {
-		return 0
+	if r, _, _ := pPdhFormattedValue.Call(m.counter, 0x200, 0, uintptr(unsafe.Pointer(&v))); r != 0 {
+		return 0, r
 	}
-	if w := v.Value / 1000; w > 0.3 && w < 400 { // the counter is in milliwatts
-		return w
+	if v.Status > 1 {
+		return 0, uintptr(v.Status)
 	}
-	return 0
+	return v.Value, 0
 }
 
 func (m *cpuMeter) load() float64 {
@@ -245,7 +257,7 @@ func (a *app) hudLoop(r *hudRun, prev, done chan struct{}) {
 		<-prev // the frame session has one name, the previous run has to let it go
 	}
 	say := func(format string, args ...any) { a.post(func() { a.log(format, args...) }) }
-	cpu, code := openCPUMeter()
+	cpu, code := openCPUMeter(cpuPowerPath)
 	defer cpu.close()
 	gpu := openGPUMeter()
 	if gpu != nil {
@@ -260,7 +272,7 @@ func (a *app) hudLoop(r *hudRun, prev, done chan struct{}) {
 	}
 
 	var steam steamWatch
-	steamOn, source := false, -2
+	steamOn, told, source := false, false, -2
 	var sum, peak float64
 	n := 0
 	defer func() {
@@ -290,6 +302,11 @@ func (a *app) hudLoop(r *hudRun, prev, done chan struct{}) {
 				}
 			})
 			continue
+		}
+		if !told {
+			told = true
+			v, c := cpu.value()
+			say("overlay: processor meter says %.0f mW (%#x)", v, c)
 		}
 		s := hudSample{FPS: -1, CPULoad: cpu.load(), CPUW: cpu.watts(), GPULoad: -1}
 		if frames != nil {

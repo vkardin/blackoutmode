@@ -143,6 +143,20 @@ func TestOverlay(t *testing.T) {
 	if out, err := exec.Command("logman", "query", framesSession, "-ets").CombinedOutput(); err == nil {
 		t.Errorf("the frame session is still there: %s", out)
 	}
+	// the same reading on counters every Windows has
+	for path, ok := range map[string]func(float64) bool{
+		`\System\Processes`:                   func(v float64) bool { return v > 20 && v < 5000 },
+		`\Processor(_Total)\% Processor Time`: func(v float64) bool { return v >= 0 && v <= 100 },
+	} {
+		m, code := openCPUMeter(path)
+		time.Sleep(time.Second)
+		v, c := m.value()
+		m.close()
+		a.log("counter %s: %v (%#x %#x)", path, v, code, c)
+		if code != 0 || c != 0 || !ok(v) {
+			t.Errorf("counter %s: %v (%#x %#x)", path, v, code, c)
+		}
+	}
 	var s steamWatch
 	a.log("steam: %v, folder %q", s.shows(), steamDir())
 }
