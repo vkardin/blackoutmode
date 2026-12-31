@@ -86,7 +86,8 @@ Trays|%{Stop-Process -Id $_.ProcessId -Force};Start-Sleep 2
 runas /trustlevel:0x20000 "`"$pf\BlackoutMode.exe`"";Start-Sleep 14
 $t=Trays;Ok "started without rights, runs by the task: $($t.CommandLine)" (@($t).Count -eq 1 -and "$($t.CommandLine)" -match '--task')
 Ok 'and has them' ((Get-Content "$app\logs\log.txt" -Tail 60 | sls 'started, administrator' | select -Last 1) -match 'administrator=true')
-runas /trustlevel:0x20000 "`"$pf\BlackoutMode.exe`"";$m=Win 'BlackoutMode' 20;Ok 'a click without rights opens the window of the running copy' ($m -ne [IntPtr]::Zero -and (Trays).Count -le 1);Start-Sleep 5
+$m=Win 'BlackoutMode' 3;if($m -ne [IntPtr]::Zero){[W]::SetForegroundWindow($m)|Out-Null;$w=[W]::Rect($m);[W]::Click($w.Rt-22,$w.T+17)};Ok 'window closed' (Gone 'BlackoutMode')
+$before="$((Trays).ProcessId)";runas /trustlevel:0x20000 "`"$pf\BlackoutMode.exe`"";$m=Win 'BlackoutMode' 20;Start-Sleep 6;Ok 'a click without rights opens the window of the running copy' ($m -ne [IntPtr]::Zero -and "$((Trays).ProcessId)" -eq $before);Shot 'click'
 # removing
 $k=[W]::FindWindow('BlackoutModeUI','BlackoutMode');Start-Process "$pf\BlackoutMode.exe" '--uninstall';Start-Sleep 3;Shot 'uninstall'
 [System.Windows.Forms.SendKeys]::SendWait('{ENTER}');Start-Sleep 22;Shot 'uninstalled';[System.Windows.Forms.SendKeys]::SendWait('{ENTER}');Start-Sleep 9

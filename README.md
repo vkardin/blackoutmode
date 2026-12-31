@@ -16,9 +16,11 @@ A small Windows tray app I wrote to keep my laptop alive through power outages. 
 
 ## Install
 
-1. Download `BlackoutMode-x.y.z.exe` from [Releases](../../releases/latest) and put it anywhere.
-2. Run it. A lightning icon appears in the tray, and the window asks three things on the first run: what power bank you have and where you live, for the outage schedule.
+1. Download `BlackoutMode-x.y.z.exe` from [Releases](../../releases/latest) and run it. With the box "Run with administrator rights" Windows asks once, and after that the program starts without questions.
+2. A lightning icon appears in the tray, and on the first run the window asks what power bank you have and where you live, for the outage schedule.
 3. A click on the icon, left or right, opens the quick panel at once: charge, schedule, mode, profile, power bank, update and settings. Shift + right click gives the classic menu.
+
+No installation: `BlackoutMode-x.y.z-portable.zip`, everything stays in one folder.
 
 Windows 10 or 11. Administrator rights are optional: without them pausing services, the cooling profile and part of the clean-up are skipped. New versions are picked up by the program itself: it tells you, you press **Update**.
 
@@ -27,6 +29,7 @@ Windows 10 or 11. Administrator rights are optional: without them pausing servic
 - **No-power mode.** Turns on by itself when the charger is gone: turbo boost off, efficient cores first, lower screen refresh rate and brightness, Bluetooth off, background services and VPN clients paused. Programs that load the processor in the background are held back, browsers and Telegram are left alone. On my laptop this takes the draw from 30–60 W down to 12–17 W
 - **How long it lasts.** The draw is measured on battery and remembered separately for work, films and games, so the time left is honest on a power bank too, where it cannot be measured
 - **Power bank.** Counts how much is left in it. Click its percent and type what the bank shows: the estimate is corrected, and the program learns how much the bank really gives
+- **USB hub.** Notices a connected hub, shows what it draws and how much longer the charge lasts without it. It can be measured on your laptop, and the power bank estimate takes it into account
 - **Outage schedule.** For Ukraine it reads the open data of [Koly Ye](https://vkardin.github.io/koly/): warns before an outage, tops the battery up beforehand and switches back when power returns: step by step, after a pause, so the video card drivers have time to wake up
 - **Will it last until power is back.** Compares what the battery and the power bank have left with when the schedule brings the power back. If it falls short, it warns early and dims the screen
 - **Headphones.** Without power Bluetooth goes off, but not while headphones are connected. Their charge shows in the panel
@@ -74,12 +77,12 @@ The window is drawn by the WebView2 component that ships with Windows 11 (and wi
 | [`ui/`](ui) | The window: one HTML file and the fonts |
 | [`res/`](res) | Icon, manifest and version resource |
 | [`third_party/`](third_party) | go-webview2, go-winloader and the Windows part of golang.org/x/sys, each under its own licence |
-| [`tools/`](tools) | `build.sh` runs the tests and builds `dist/BlackoutMode-<version>.exe` |
+| [`tools/`](tools) | `build.sh` runs the tests and builds `dist/BlackoutMode-<version>.exe` and the portable zip |
 | [`.github/workflows/`](.github/workflows) | `test.yml` runs the tests and the Windows build; `release.yml` publishes a release when a new version from `main_windows.go` reaches `main` |
 
 ## Privacy
 
-BlackoutMode collects no data. Settings, the log and the statistics live next to the exe (or in `%AppData%\BlackoutMode` when that folder is read-only). The only things it downloads are the outage schedule and, once a day, the number of the latest version. Telegram messages go out only if you set up your own bot.
+BlackoutMode collects no data. Settings and logs live in `%AppData%\BlackoutMode`, the tables with draw and outages in Documents; the portable copy keeps everything in the `data` folder next to it. The only things it downloads are the outage schedule and, once a day, the number of the latest version. Telegram messages go out only if you set up your own bot.
 
 ## Feedback and support
 
