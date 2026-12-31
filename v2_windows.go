@@ -248,15 +248,23 @@ func (a *app) v2Tick() {
 // says when there is none.
 func (a *app) checkUpdateNow(byHand bool) {
 	a.updTried = time.Now()
+	a.updCheck = "busy"
 	repo := a.updateRepo()
+	inWindow, _, _ := pFindWindow.Call(uintptr(unsafe.Pointer(u16(uiClass))), uintptr(unsafe.Pointer(u16(uiTitleMain))))
+	if inWindow != 0 && byHand {
+		byHand = false // the window shows the answer itself
+	}
 	go func() {
 		rel := latestRelease(repo)
 		a.post(func() {
+			if a.updCheck = "ok"; rel.Tag == "" {
+				a.updCheck = "fail"
+			}
 			switch {
 			case rel.Tag != "" && NewerVersion(rel.Tag, version) && rel.Tag != a.update:
 				a.update, a.updateRel = rel.Tag, rel
 				a.log("update available: %s (file: %v)", rel.Tag, rel.URL != "")
-				a.balloon("Вышла новая версия", "BlackoutMode "+strings.TrimPrefix(rel.Tag, "v")+". Обновиться можно кнопкой в панели у значка.", false)
+				a.balloon("Вышла новая версия", "BlackoutMode "+strings.TrimPrefix(rel.Tag, "v")+". Обновиться можно в панели у значка или в настройках.", false)
 			case byHand && rel.Tag == "":
 				a.balloon("Не удалось проверить", "GitHub не ответил. Проверьте интернет и попробуйте позже.", false)
 			case byHand && a.update == "":
@@ -891,6 +899,8 @@ type stateView struct {
 	UpdateFile bool        `json:"updateFile"` // the release has a program file to install
 	Updating   bool        `json:"updating"`
 	UpdateErr  string      `json:"updateErr"`
+	UpdCheck   string      `json:"updCheck"` // "", "busy", "ok" or "fail"
+	UpdAt      string      `json:"updAt,omitempty"`
 	Measure    measureView `json:"measure"`
 	Lang       string      `json:"lang"`
 	SetupDone  bool        `json:"setupDone"`
@@ -1008,6 +1018,10 @@ func (a *app) stateNow() stateView {
 	v.Caps = a.caps
 	v.Caps.Limit, v.Caps.Battery = a.limitKnown, a.batOK
 	v.UpdateFile, v.Updating, v.UpdateErr = a.updateRel.URL != "", a.updating, a.updateErr
+	v.UpdCheck = a.updCheck
+	if !a.updTried.IsZero() {
+		v.UpdAt = a.updTried.Format("15:04")
+	}
 	v.Measure = a.measureNow()
 	v.Update, v.Lang, v.SetupDone, v.Autostart, v.LimitOn = a.update, a.cfg.Lang, a.st.SetupDone, a.autoOn, a.limitOn
 	return v
@@ -1143,6 +1157,10 @@ func (a *app) Action(name string, arg map[string]string) (v any, err error) {
 		case "elevate":
 			if !relaunchElevated() {
 				err = errors.New("cancelled")
+			}
+		case "checkupdate":
+			if a.updCheck != "busy" && !a.updating {
+				a.checkUpdateNow(true)
 			}
 		case "update":
 			err = a.selfUpdate()

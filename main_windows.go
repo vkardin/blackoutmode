@@ -951,6 +951,7 @@ type app struct {
 	quiet       bool        // no notifications: the mode is switched by the program itself
 	update      string
 	updTried    time.Time
+	updCheck    string // how the last check for updates went
 	autoSeen    bool
 	autoOn      bool
 	panelClosed time.Time

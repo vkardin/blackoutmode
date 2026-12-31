@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -40,6 +41,8 @@ var (
 	puFillRect         = user32.NewProc("FillRect")
 	puBeginPaint       = user32.NewProc("BeginPaint")
 	puEndPaint         = user32.NewProc("EndPaint")
+	puGetPlacement     = user32.NewProc("GetWindowPlacement")
+	puMonitorFromPoint = user32.NewProc("MonitorFromPoint")
 	puIsZoomed         = user32.NewProc("IsZoomed")
 	puScreenToClient   = user32.NewProc("ScreenToClient")
 	puGetClientRect    = user32.NewProc("GetClientRect")
@@ -229,7 +232,14 @@ func uiWndProc(hwnd, msg, wp, lp uintptr) uintptr {
 				puDestroyWindow.Call(hwnd)
 			}
 		}
+	case 0x0232: // WM_EXITSIZEMOVE
+		if u != nil {
+			u.saveWinPos()
+		}
 	case wmClose:
+		if u != nil {
+			u.saveWinPos()
+		}
 		puDestroyWindow.Call(hwnd)
 		return 0
 	case wmDestroy:
@@ -238,6 +248,44 @@ func uiWndProc(hwnd, msg, wp, lp uintptr) uintptr {
 	}
 	r, _, _ := pDefWindowProc.Call(hwnd, msg, wp, lp)
 	return r
+}
+
+// winPos is the place of the window, kept between the times it is open.
+type winPos struct {
+	X, Y, W, H int32
+	Max        bool
+}
+
+func winPosPath() string { return filepath.Join(here().Data, "window.json") }
+
+func (u *uiHost) saveWinPos() {
+	if u.panel || u.setup {
+		return
+	}
+	p := struct {
+		Size, Flags, Show uint32
+		Min, Max          point
+		Normal            [4]int32
+	}{Size: 44}
+	if r, _, _ := puGetPlacement.Call(u.hwnd, uintptr(unsafe.Pointer(&p))); r == 0 {
+		return
+	}
+	n := p.Normal
+	z, _, _ := puIsZoomed.Call(u.hwnd)
+	data, _ := json.Marshal(winPos{n[0], n[1], n[2] - n[0], n[3] - n[1], z != 0})
+	os.WriteFile(winPosPath(), data, 0o644)
+}
+
+// loadWinPos gives the saved place, unless the screen it was on is gone.
+func loadWinPos() (winPos, bool) {
+	var s winPos
+	data, err := os.ReadFile(winPosPath())
+	if err != nil || json.Unmarshal(data, &s) != nil || s.W < 300 || s.H < 200 || s.W > 20000 || s.H > 20000 {
+		return s, false
+	}
+	cx, cy := s.X+s.W/2, s.Y+20 // the title bar has to be within reach
+	mon, _, _ := puMonitorFromPoint.Call(uintptr(uint32(cx))|uintptr(uint32(cy))<<32, 0)
+	return s, mon != 0
 }
 
 func (u *uiHost) hit(sx, sy int32) int {
@@ -429,23 +477,32 @@ func runUI(view, link string) int {
 	l, t, r, b := uiWorkArea()
 	px := u.px
 	var x, y, w, h int32
+	show := false // maximized
 	style, ex := uintptr(0x00C00000|0x00040000|0x00020000|0x00010000|0x00080000|0x02000000), uintptr(0x00040000)
 	if u.panel {
 		w, h = px(340), px(430)
 		x, y = r-w-px(12), b-h-px(12)
 		style, ex = 0x80000000|0x00C00000|0x00040000|0x02000000, 0x00000080|0x00000008
 	} else {
-		w, h = px(1000), px(714)
+		w, h = px(1080), px(860)
 		if u.setup {
 			w, h, style = px(560), px(600), style&^(0x00040000|0x00010000)
 		}
 		if w > r-l {
 			w = r - l
 		}
-		if h > b-t {
+		if h > (b-t)*94/100 && !u.setup {
+			h = (b - t) * 94 / 100
+		} else if h > b-t {
 			h = b - t
 		}
 		x, y = l+(r-l-w)/2, t+(b-t-h)/2
+		if !u.setup {
+			if s, ok := loadWinPos(); ok {
+				x, y, w, h = s.X, s.Y, s.W, s.H
+				show = s.Max
+			}
+		}
 	}
 	theUI = u
 	hwnd, _, _ := pCreateWindowEx.Call(ex, uintptr(unsafe.Pointer(cls)), uintptr(unsafe.Pointer(u16(title))), style,
@@ -467,7 +524,11 @@ func runUI(view, link string) int {
 	// The browser component is created in a window that is already on the
 	// screen: created in a hidden one, it may stay blank.
 	u.shownAt = time.Now()
-	pShowWindow.Call(hwnd, 5)
+	if show {
+		pShowWindow.Call(hwnd, 3)
+	} else {
+		pShowWindow.Call(hwnd, 5)
+	}
 	puUpdateWindow.Call(hwnd)
 	pSetForegroundWindow.Call(hwnd)
 

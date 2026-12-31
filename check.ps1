@@ -69,6 +69,7 @@ $r=[W]::Rect($m);[W]::SetCursorPos($r.L+400,$r.T+17)|Out-Null;[W]::mouse_event(2
 $q=[W]::Rect($m);Ok "drag by the title bar ($($q.L-$r.L),$($q.T-$r.T))" ($q.L -ne $r.L)
 $r=$q;$y=[int](($r.T+$r.B)/2);[W]::SetCursorPos($r.L+3,$y)|Out-Null;[W]::mouse_event(2,0,0,0,0);Start-Sleep -Milliseconds 200;foreach($d in 10,30,60){[W]::SetCursorPos($r.L+3+$d,$y)|Out-Null;Start-Sleep -Milliseconds 100};[W]::mouse_event(4,0,0,0,0);Start-Sleep 1
 $q=[W]::Rect($m);Ok "resize by the edge ($($q.Rt-$q.L-$r.Rt+$r.L))" (($q.Rt-$q.L) -ne ($r.Rt-$r.L))
+$keep=$q
 # the window process dies: it comes back as our own window
 Get-CimInstance Win32_Process -Filter "Name='BlackoutMode.exe'"|?{$_.CommandLine -match '--ui='}|%{Stop-Process -Id $_.ProcessId -Force}
 Start-Sleep 3;$m=Win 'BlackoutMode' 30;Start-Sleep 5;Ok 'a crashed window comes back' ($m -ne [IntPtr]::Zero);Shot 'after-crash'
@@ -77,6 +78,8 @@ Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'"|?{$_.CommandLi
 Start-Sleep 2;Shot 'page-dead';[W]::SetForegroundWindow($m)|Out-Null;$r=[W]::Rect($m);[W]::Click($r.Rt-76,$r.T+17);Ok 'maximize with a dead page' ([W]::IsZoomed($m));$z=[W]::Rect($m);[W]::Click($z.Rt-76,$z.T+25)
 Start-Sleep 32;Shot 'page-back'
 $m=Win 'BlackoutMode' 1;[W]::SetForegroundWindow($m)|Out-Null;$r=[W]::Rect($m);[W]::Click($r.Rt-22,$r.T+17);Ok 'close' (Gone 'BlackoutMode')
+Start-Process "$pf\BlackoutMode.exe";$m=Win 'BlackoutMode' 20;Start-Sleep 4;$q=[W]::Rect($m);Ok "opens where it was ($($q.L),$($q.T) $($q.Rt-$q.L)x$($q.B-$q.T))" ($q.L -eq $r.L -and $q.B -eq $r.B)
+$w=[W]::Rect($m);[W]::SetForegroundWindow($m)|Out-Null;[W]::Click($w.L+60,$w.T+34+325);Start-Sleep 2;Shot 'settings';[W]::Click($w.Rt-100,$w.T+34+80);Start-Sleep 4;Shot 'update-check';[W]::Click($w.Rt-22,$w.T+17);Gone 'BlackoutMode'|Out-Null
 Copy-Item "$app\logs" shots\logs -Recurse -Force
 # a start without rights: the task gives them, no question
 Trays|%{Stop-Process -Id $_.ProcessId -Force};Start-Sleep 2
