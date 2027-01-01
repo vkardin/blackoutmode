@@ -95,6 +95,18 @@ func HudView(s hudSample, show []string, chargerW int) []hudCell {
 	return out
 }
 
+// hudGap is how far the line stands from the corner of the screen, in pixels.
+const hudGap = 1
+
+// HudBgAlpha gives the panel its own opacity. The whole line is then drawn
+// with the opacity of the text, so the panel cannot be denser than the text.
+func HudBgAlpha(bg, text int) float64 {
+	if text <= 0 {
+		return 0
+	}
+	return min(1, float64(max(0, bg))/float64(text))
+}
+
 var wPlain = [3]byte{0xff, 0xf5, 0xd6}
 
 // SteamShowsFPS tells from Steam's localconfig.vdf whether its own

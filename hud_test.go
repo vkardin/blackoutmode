@@ -26,6 +26,17 @@ func TestFrameRate(t *testing.T) {
 	}
 }
 
+func TestHudBgAlpha(t *testing.T) {
+	for _, c := range []struct {
+		bg, text int
+		want     float64
+	}{{0, 60, 0}, {15, 60, 0.25}, {60, 60, 1}, {90, 40, 1}, {10, 0, 0}, {-5, 50, 0}} {
+		if got := HudBgAlpha(c.bg, c.text); math.Abs(got-c.want) > 1e-9 {
+			t.Errorf("HudBgAlpha(%d, %d) = %v, want %v", c.bg, c.text, got, c.want)
+		}
+	}
+}
+
 func TestSteamShowsFPS(t *testing.T) {
 	for vdf, want := range map[string]bool{
 		"\"system\"\n{\n\t\"InGameOverlayShowFPSCorner\"\t\t\"1\"\n}": true,
@@ -68,8 +79,8 @@ func TestHud(t *testing.T) {
 	if s := text(hudSample{FPS: -1, CPULoad: 10, GPULoad: -1}, 230); s != "CPU 10%" {
 		t.Error(s)
 	}
-	c := ParseConfig("hud = on\nhud_corner = br\nhud_opacity = 5\ncharger_w = 9999\nhud_show = fps, total\n")
-	if g := ParseConfig(c.Serialize()); g.Hud != "on" || g.HudCorner != "br" || g.HudOpacity != 30 || g.ChargerW != 400 || len(g.HudShow) != 2 {
+	c := ParseConfig("hud = on\nhud_corner = br\nhud_opacity = 5\nhud_bg = 12\nhud_scale = 65\ncharger_w = 9999\nhud_show = fps, total\n")
+	if g := ParseConfig(c.Serialize()); g.Hud != "on" || g.HudCorner != "br" || g.HudOpacity != 20 || g.HudBg != 12 || g.HudScale != 65 || g.ChargerW != 400 || len(g.HudShow) != 2 {
 		t.Errorf("%+v", g)
 	}
 	if d := DefaultConfig(); d.Hud != "auto" || d.HudCorner != "tl" {

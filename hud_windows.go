@@ -345,7 +345,7 @@ func (a *app) hudShow(cells []hudCell) {
 		return
 	}
 	scr := frontScreen()
-	key := fmt.Sprintf("%v|%v|%s|%d|%d|%v", cells, scr, a.cfg.HudCorner, a.cfg.HudOpacity, a.cfg.HudScale, a.widgetKey != "")
+	key := fmt.Sprintf("%v|%v|%s|%d|%d|%d|%v", cells, scr, a.cfg.HudCorner, a.cfg.HudOpacity, a.cfg.HudBg, a.cfg.HudScale, a.widgetKey != "")
 	if key != a.hudKey && a.drawHud(cells, scr) {
 		a.hudKey = key
 	}
@@ -376,7 +376,7 @@ func frontScreen() rect {
 
 // drawHud draws one short line: captions in grey, figures in white.
 func (a *app) drawHud(cells []hudCell, scr rect) bool {
-	k := float64(clamp(a.cfg.HudScale, 70, 200)) / 100 * float64(systemDPI()) / 96
+	k := float64(clamp(a.cfg.HudScale, 60, 200)) / 100 * float64(systemDPI()) / 96
 	sc := func(f float64) int { return int(f*k + 0.5) }
 	dc, _, _ := pCreateCompatDC.Call(0)
 	if dc == 0 {
@@ -393,7 +393,7 @@ func (a *app) drawHud(cells []hudCell, scr rect) bool {
 		w, _ := textSize(dc, s)
 		return w
 	}
-	padX, padY := sc(8), sc(4)
+	padX, padY := sc(6), sc(2)
 	x, y := padX, padY+fVal.asc
 	var items []wItem
 	for i, c := range cells {
@@ -413,7 +413,7 @@ func (a *app) drawHud(cells []hudCell, scr rect) bool {
 	if a.widgetKey != "" && corner == a.cfg.WidgetCorner { // the battery widget stands there
 		corner = map[string]string{"tl": "tr", "tr": "tl", "bl": "br", "br": "bl"}[corner]
 	}
-	mg := int32(sc(8))
+	const mg = int32(hudGap)
 	pos := point{scr.Left + mg, scr.Top + mg}
 	if corner == "tr" || corner == "br" {
 		pos.X = scr.Right - mg - int32(w)
@@ -421,6 +421,7 @@ func (a *app) drawHud(cells []hudCell, scr rect) bool {
 	if corner == "bl" || corner == "br" {
 		pos.Y = scr.Bottom - mg - int32(h)
 	}
-	return paintLayered(a.hudWin, dc, w, h, items, width, widgetScene{Radius: float64(sc(5)), BgA: 0.45, Halo: float64(sc(1.5))},
-		pos, byte(clamp(a.cfg.HudOpacity, 30, 100)*255/100), a)
+	opacity := clamp(a.cfg.HudOpacity, 20, 100)
+	return paintLayered(a.hudWin, dc, w, h, items, width, widgetScene{Radius: float64(sc(4)), BgA: HudBgAlpha(a.cfg.HudBg, opacity), Halo: float64(sc(1.5))},
+		pos, byte(opacity*255/100), a)
 }

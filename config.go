@@ -42,7 +42,8 @@ type Config struct {
 
 	Hud        string // the overlay in games: "off", "auto" (not when Steam shows its own) or "on"
 	HudCorner  string
-	HudOpacity int
+	HudOpacity int // of the text
+	HudBg      int // of the panel behind it, 0 is none
 	HudScale   int
 	HudShow    []string // fps, cpu, gpu, total
 	ChargerW   int      // what the charger can give, 0 when not known
@@ -134,8 +135,9 @@ func DefaultConfig() Config {
 
 		Hud:        "auto",
 		HudCorner:  "tl",
-		HudOpacity: 70,
-		HudScale:   100,
+		HudOpacity: 60,
+		HudBg:      22,
+		HudScale:   90,
 		HudShow:    []string{"fps", "cpu", "gpu", "total"},
 
 		GameMode:     true,
@@ -315,11 +317,15 @@ func ParseConfig(text string) Config {
 			}
 		case "hud_opacity":
 			if n, err := strconv.Atoi(val); err == nil {
-				c.HudOpacity = clamp(n, 30, 100)
+				c.HudOpacity = clamp(n, 20, 100)
+			}
+		case "hud_bg":
+			if n, err := strconv.Atoi(val); err == nil {
+				c.HudBg = clamp(n, 0, 100)
 			}
 		case "hud_scale":
 			if n, err := strconv.Atoi(val); err == nil {
-				c.HudScale = clamp(n, 70, 200)
+				c.HudScale = clamp(n, 60, 200)
 			}
 		case "hud_show":
 			c.HudShow = parseList(val)
@@ -547,8 +553,9 @@ func (c Config) Serialize() string {
 	w("hud = %s", c.Hud)
 	w("# Угол экрана: tl, tr, bl, br.")
 	w("hud_corner = %s", c.HudCorner)
-	w("# Непрозрачность, от 30 до 100, и размер в процентах, от 70 до 200.")
+	w("# Непрозрачность текста, от 20 до 100, и подложки, от 0 до 100. Размер в процентах, от 60 до 200.")
 	w("hud_opacity = %d", c.HudOpacity)
+	w("hud_bg = %d", c.HudBg)
 	w("hud_scale = %d", c.HudScale)
 	w("# Что показывать: fps, cpu, gpu, total (расход всего ноутбука, расчёт).")
 	w("hud_show = %s", j(c.HudShow))
