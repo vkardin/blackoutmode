@@ -202,7 +202,12 @@ func (a *app) v2Tick() {
 		if a.st.Mode == modeBlackout {
 			a.tg(fmt.Sprintf("Свет пропал. В батарее %d%%.", a.percent()))
 		} else if a.prevMode == modeBlackout {
-			a.tg(fmt.Sprintf("Свет вернулся. В батарее %d%%.", a.percent()))
+			text := fmt.Sprintf("Свет вернулся. В батарее %d%%.", a.percent())
+			if a.summary != "" {
+				text = "Свет вернулся. " + a.summary
+			}
+			a.tg(text)
+			a.summary = ""
 		}
 		a.prevMode = a.st.Mode
 	}
@@ -216,6 +221,7 @@ func (a *app) v2Tick() {
 	}
 	// once a minute from here on
 	if a.st.Mode == modeBlackout {
+		a.goalTick()
 		a.stretchTick()
 		a.dockAdvice()
 		a.syncRadios() // headphones may have come or gone
@@ -906,6 +912,9 @@ type stateView struct {
 	SetupDone  bool        `json:"setupDone"`
 	Autostart  bool        `json:"autostart"`
 	LimitOn    bool        `json:"limitOn"`
+	Goal       goalView    `json:"goal"`
+	Ready      *readyView  `json:"ready,omitempty"`
+	Ending     int         `json:"ending,omitempty"` // seconds until the laptop switches off
 }
 
 // hoursLeft is how long the battery, and the power bank without power,
@@ -946,6 +955,12 @@ func (a *app) energyLeft() (wh, draw float64) {
 // power is due back.
 func (a *app) lastsAdvice() (string, bool) {
 	st := a.schedStatus()
+	if a.st.Mode == modeBlackout && a.st.Goal != "" && a.st.Goal != goalLight {
+		if until, _, ok := GoalNeed(a.st.Goal, st, time.Now()); ok {
+			wh, draw := a.energyLeft()
+			return GoalVerdict(wh, a.fullWh(), draw, until, time.Now())
+		}
+	}
 	if a.st.Mode != modeBlackout || !st.Known || !st.Usable || st.State != powerOff || st.ChangeAt.IsZero() {
 		return "", false
 	}
@@ -955,6 +970,9 @@ func (a *app) lastsAdvice() (string, bool) {
 // stretchTick runs once a minute without power: when the charge may not
 // last until the power is back, it tells the user and dims the screen.
 func (a *app) stretchTick() {
+	if a.st.Goal != "" {
+		return // the goal looks after the charge itself
+	}
 	text, short := a.lastsAdvice()
 	if !short || a.st.OutageStart == "" || a.stretched == a.st.OutageStart {
 		return
@@ -971,7 +989,7 @@ func (a *app) stretchTick() {
 			}
 		})
 	}
-	a.balloon("Может не хватить до света", msg, true)
+	a.balloon("Может не хватить до света", msg+" В окне можно выбрать «Дотянуть до».", true)
 	a.tg(msg)
 }
 
@@ -1023,6 +1041,10 @@ func (a *app) stateNow() stateView {
 		v.UpdAt = a.updTried.Format("15:04")
 	}
 	v.Measure = a.measureNow()
+	v.Goal, v.Ready = a.goalNow(), a.readyNow()
+	if a.endState == endSoon {
+		v.Ending = max(1, int(time.Until(a.endAt).Seconds()))
+	}
 	v.Update, v.Lang, v.SetupDone, v.Autostart, v.LimitOn = a.update, a.cfg.Lang, a.st.SetupDone, a.autoOn, a.limitOn
 	return v
 }
@@ -1087,7 +1109,11 @@ func (a *app) Action(name string, arg map[string]string) (v any, err error) {
 			}
 			a.cfg = c
 			a.saveConfig()
-			a.log("setting changed in the window: %s = %s", arg["key"], arg["value"])
+			shown := arg["value"]
+			if strings.HasPrefix(arg["key"], "tg_") {
+				shown = "***"
+			}
+			a.log("setting changed in the window: %s = %s", arg["key"], shown)
 			switch arg["key"] {
 			case "hotkey":
 				a.setHotkey()
@@ -1114,6 +1140,15 @@ func (a *app) Action(name string, arg map[string]string) (v any, err error) {
 				a.clean.Items = nil
 			}
 			a.refresh()
+		case "goal":
+			err = a.setGoal(arg["until"])
+		case "keepon":
+			a.keepOn()
+		case "report":
+			var file string
+			if file, err = a.makeReport(); err == nil {
+				v = map[string]string{"file": file}
+			}
 		case "bankfull":
 			err = a.setBankPct(100)
 		case "bankpct":

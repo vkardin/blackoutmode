@@ -44,14 +44,14 @@ func (a *app) holdBackground(procs []procInfo) {
 	}
 	for _, p := range procs {
 		if h, ok := a.held[p.PID]; ok {
-			if p.PID == fg { // the user came to it: let it run
+			if p.PID == fg || (a.st.GoalLevel < goalMax && inList(a.cfg.Keep, p.Name)) { // the user came to it, or there is no need any more: let it run
 				setPriority(p.PID, h.Prio)
 				setEco(p.PID, false)
 				delete(a.held, p.PID)
 			}
 			continue
 		}
-		if !busy[p.Name] || p.PID == self || p.PID == fg || inList(a.cfg.Keep, p.Name) || inList(systemProcs, p.Name) || isNvidiaProc(p.Name) ||
+		if !busy[p.Name] || p.PID == self || p.PID == fg || (inList(a.cfg.Keep, p.Name) && a.st.GoalLevel < goalMax) || inList(systemProcs, p.Name) || isNvidiaProc(p.Name) ||
 			(a.track != nil && (p.PID == a.track.PID || p.Name == a.track.Name)) {
 			continue
 		}

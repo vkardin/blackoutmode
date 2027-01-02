@@ -2,8 +2,8 @@
 1 24 "app.manifest"
 
 1 VERSIONINFO
-FILEVERSION 3,4,1,0
-PRODUCTVERSION 3,4,1,0
+FILEVERSION 3,5,0,0
+PRODUCTVERSION 3,5,0,0
 FILEOS 0x40004
 FILETYPE 0x1
 BEGIN
@@ -16,8 +16,8 @@ BEGIN
       VALUE "LegalCopyright", "vkardin"
       VALUE "InternalName", "BlackoutMode"
       VALUE "ProductName", "BlackoutMode"
-      VALUE "FileVersion", "3.4.1"
-      VALUE "ProductVersion", "3.4.1"
+      VALUE "FileVersion", "3.5.0"
+      VALUE "ProductVersion", "3.5.0"
       VALUE "OriginalFilename", "BlackoutMode.exe"
     END
   END

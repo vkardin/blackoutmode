@@ -165,9 +165,14 @@ func (a *app) scheduleTick() {
 	}
 	if a.cfg.WarnBefore && left < time.Duration(a.cfg.WarnMin)*time.Minute && !a.sched.warned.Equal(st.NextOff) {
 		a.sched.warned = st.NextOff
-		a.tg(fmt.Sprintf("Скоро отключение по графику, около %s. В батарее %d%%.", st.NextOff.Format("15:04"), a.percent()))
-		a.balloon("Скоро отключение по графику",
-			fmt.Sprintf("Около %s, возможен сдвиг на полчаса. В батарее %d%%.", st.NextOff.Format("15:04"), a.percent()), false)
+		text := fmt.Sprintf("Около %s, возможен сдвиг на полчаса. В батарее %d%%.", st.NextOff.Format("15:04"), a.percent())
+		short := false
+		if v := a.readyNow(); v != nil {
+			text, short = ReadyText(*v), v.Have >= 0 && v.Have < v.Need
+			a.bankAsked = st.NextOff // it is all said here
+		}
+		a.tg("Скоро отключение по графику. " + text)
+		a.balloon("Скоро отключение по графику", text, short)
 	}
 }
 

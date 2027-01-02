@@ -32,6 +32,9 @@ Windows 10 or 11. Administrator rights are optional: without them pausing servic
 - **USB hub.** Notices a connected hub, shows what it draws and how much longer the charge lasts without it. It can be measured on your laptop, and the power bank estimate takes it into account
 - **Outage schedule.** For Ukraine it reads the open data of [Koly Ye](https://vkardin.github.io/koly/): warns before an outage, tops the battery up beforehand and switches back when power returns: step by step, after a pause, so the video card drivers have time to wake up
 - **Will it last until power is back.** Compares what the battery and the power bank have left with when the schedule brings the power back. If it falls short, it warns early and dims the screen
+- **Last until.** Pick a time, or “until power is back”, and the program keeps the draw low enough: dims the screen, limits the processor, holds browsers back in the background. Once there is some to spare it eases off. If even that will not do, it says so early
+- **Before an outage.** One message: when the power goes and comes back, what is left in the laptop, the power bank and the headphones, whether it will last and what to charge
+- **Almost empty.** If you like, the laptop switches off properly at 3% instead of just dying. You get a minute to say no
 - **Headphones.** Without power Bluetooth goes off, but not while headphones are connected. Their charge shows in the panel
 - **Profiles.** Game (full power on the charger), game without power (built-in graphics so the video card sleeps), film, quiet, and build and call for special cases. A program opens and its profile turns on. Can be picked by hand too. In games the touchpad goes quiet while a mouse is connected
 - **Figures over the game.** A small translucent line in the corner: FPS, load and watts of the processor and the video card, and an estimate for the whole laptop next to what your charger can give. It stays away when Steam shows its own monitor, and nothing is put inside the game. FPS needs administrator rights, video card figures an NVIDIA card
@@ -40,7 +43,7 @@ Windows 10 or 11. Administrator rights are optional: without them pausing servic
 - **On-screen widget.** Charge, time left, battery and power bank bars, when the power goes off or comes back with a countdown, and the next 12 hours of the schedule as a strip. The text stays sharp even on a fully see-through background. Size and lines are adjustable
 - **Clean-up.** Temporary files, browser and Windows update caches, old items in the recycle bin. Once a week, only on the charger and when the laptop is idle
 - **Health.** Battery wear, temperature, disks, and a warning when something new adds itself to autostart
-- **Statistics.** A chart of the last run on battery, draw per mode and the history of outages
+- **Statistics.** A chart of the last run on battery, draw per mode and the history of outages: what the laptop spent and which programs kept the processor busy
 - Light and dark theme, English, Русский, Українська
 
 | Small panel by the tray | Profiles | Clean-up |
@@ -88,6 +91,7 @@ BlackoutMode collects no data. Settings and logs live in `%AppData%\BlackoutMode
 ## Feedback and support
 
 - Bugs and ideas: [GitHub Issues](https://github.com/vkardin/blackoutmode/issues)
+- A button in Settings makes a problem report: logs, settings and the laptop model in one archive, without any Telegram data.
 - The program is free. If it helps you, you can support it on [Ko-fi](https://ko-fi.com/vkardin), [Donatello](https://donatello.to/vkardin) or [with crypto](https://vkardin.github.io/blackoutmode/#donate). A star here helps too.
 
 ## License

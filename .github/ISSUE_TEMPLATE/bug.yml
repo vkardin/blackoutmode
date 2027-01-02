@@ -27,6 +27,5 @@ body:
   - type: textarea
     id: log
     attributes:
-      label: "Журнал / Log"
-      description: "«Настройки» → «Журнал» → последние строки. В журнале нет личных данных, кроме имён программ и пути к папке."
-      render: text
+      label: "Отчёт или журнал / Report or log"
+      description: "«Настройки» → «Отчёт о проблеме» → «Собрать», архив с рабочего стола перетащите сюда. Данных Telegram в нём нет, но есть имена программ и папок. / Settings → Problem report → Make, then drag the archive here."
