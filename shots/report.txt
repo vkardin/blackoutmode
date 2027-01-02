@@ -1,0 +1,32 @@
+     old after hover: 0 light pixels
+     old after settext: 144 light pixels
+     old after ncpaint: 144 light pixels
+     old after caption: 1280 light pixels
+     old after frame: 1280 light pixels
+     old after activate: 1280 light pixels
+     old after leave: 1280 light pixels
+     old after restore: 0 light pixels
+     old after sysmove: 0 light pixels
+     3.4.1: most light pixels 1280
+ok   the window opens
+     new after hover: 0 light pixels
+     new after settext: 0 light pixels
+     new after ncpaint: 0 light pixels
+     new after caption: 0 light pixels
+     new after frame: 0 light pixels
+     new after activate: 0 light pixels
+     new after leave: 0 light pixels
+     new after restore: 0 light pixels
+     new after sysmove: 0 light pixels
+ok   no grey buttons (0, was 1280)
+ok   maximize
+ok   restore
+ok   double click on the title bar maximizes
+ok   minimize
+ok   drag by the title bar (-60,60)
+ok   resize by the edge
+ok   Alt+F4 closes the window
+ok   the program itself keeps running
+ok   the close button
+ok   no failures in the log
+ok   it is 3.5.0

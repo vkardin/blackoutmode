@@ -1,0 +1,25 @@
+2027-01-02 10:33:07  ---- BlackoutMode 3.5.0 started, administrator=true, data dir: C:\Users\RUNNER~1\AppData\Local\Temp\new\BlackoutMode\data
+2027-01-02 10:33:07  config: {Level:max SetBrightness:true Brightness:35 Kill:[] AutoEnable:true PowerbankWh:0 ChargeWarn:true SetRefresh:true RefreshHz:60 QuietProfile:true StrictCharger:false ECores:true BTOff:true BTKeepAudio:true BgHold:true Keep:[brave chrome msedge firefox opera vivaldi telegram vlc] Stretch:true PauseServices:true Services:[dsaservice dsaupdateservice systemusagereportsvc esrv_svc inteltelemetryagent intelcollectorservice presentmonsharedservice wsearch sysmain] PauseVPN:true VPN:[surfshark cloudflarewarp tailscale] GPUWatch:true LowWarn:true SoftEnd:false SoftEndPct:3 Hotkey:true Widget:auto WidgetCorner:tr WidgetOpacity:85 WidgetScale:100 WidgetShow:[time bars sub schedule timeline] Hud:auto HudCorner:tl HudOpacity:60 HudBg:22 HudScale:90 HudShow:[fps cpu gpu total] ChargerW:0 GameMode:true GameTurbo:true GameThermal:true GamePriority:true GameTouchpad:true GameThrottle:true Throttle:[brave chrome msedge firefox telegram onedrive] Games:[] NotGames:[wallpaper32 wallpaper64] GameKill:[] BuildMode:true BuildProcs:[qemu-system-x86_64 emulator studio64 devenv msbuild cargo rustc] CallMode:false CallProcs:[zoom ms-teams teams webex] QuietAuto:false QuietFrom:23 QuietTo:7 CleanAuto:true CleanItems:[temp browsers wu] CleanBinDays:14 AutorunWatch:true BankWarn:true HubTip:true TgToken: TgChat: UpdateRepo: UpdateCheck:true Lang:ru Click:panel CleanOld:true LiteGame:true LiteGPU:true LiteTurbo:true FilmMode:true Players:[vlc mpc-hc64 mpc-hc mpc-be64 mpv potplayermini64] FilmWifiOff:true Schedule:true Region: Group: WarnBefore:true WarnMin:45 Precharge:true AutoReturn:true}
+2027-01-02 10:33:07  state: mode="" saved plans=0
+2027-01-02 10:33:07  active power plan: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c
+2027-01-02 10:33:07    turbo boost                  ac=2 dc=2 readable=true
+2027-01-02 10:33:07    energy preference            ac=0 dc=0 readable=true
+2027-01-02 10:33:07    energy preference (P-cores)  ac=0 dc=0 readable=true
+2027-01-02 10:33:07    PCIe link power              ac=0 dc=0 readable=true
+2027-01-02 10:33:07    Wi-Fi power saving           ac=0 dc=0 readable=true
+2027-01-02 10:33:07    energy saver on battery      ac=0 dc=0 readable=true
+2027-01-02 10:33:07    energy saver dimming         ac=100 dc=100 readable=true
+2027-01-02 10:33:07    core choice                  ac=5 dc=5 readable=true
+2027-01-02 10:33:07    core choice (short tasks)    ac=5 dc=5 readable=true
+2027-01-02 10:33:07    core parking                 ac=100 dc=100 readable=true
+2027-01-02 10:33:07    core parking (P-cores)       ac=100 dc=100 readable=true
+2027-01-02 10:33:07    USB suspend                  ac=1 dc=1 readable=true
+2027-01-02 10:33:07  power mode: 00000000-0000-0000-0000-000000000000
+2027-01-02 10:33:07  battery: present=0 external=1 charging=0 rate=0 mW remaining=0 of 0 mWh
+2027-01-02 10:33:07  window server on port 51790
+2027-01-02 10:33:07  usb hubs: "", about 0.0 W, measured=false
+2027-01-02 10:33:07  schedule: region="" group=""
+2027-01-02 10:33:08  brightness: readable=false value=0
+2027-01-02 10:33:08  lenovo profile and charger: "err=Invalid_class_\"LENOVO_GAMEZONE_DATA\" obj=none"
+2027-01-02 10:33:08  lenovo charge limit: on=false raw=0x00000000 err=The system cannot find the file specified.
+2027-01-02 10:33:09  this laptop: {Ready:true Vendor:Microsoft Corporation Model:Virtual Machine Fan:false Limit:false Nvidia:false Battery:false Hz:false}

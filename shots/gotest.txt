@@ -1,0 +1,89 @@
+=== RUN   TestConfigRoundTrip
+--- PASS: TestConfigRoundTrip (0.00s)
+=== RUN   TestGenAssets
+    core_test.go:97: 
+--- SKIP: TestGenAssets (0.00s)
+=== RUN   TestNewSettings
+--- PASS: TestNewSettings (0.00s)
+=== RUN   TestParsers
+--- PASS: TestParsers (0.00s)
+=== RUN   TestWidgetView
+--- PASS: TestWidgetView (0.00s)
+=== RUN   TestSchedule
+--- PASS: TestSchedule (0.02s)
+=== RUN   TestLiteGame
+--- PASS: TestLiteGame (0.00s)
+=== RUN   TestAPI
+--- PASS: TestAPI (0.05s)
+=== RUN   TestCleanAndStats
+--- PASS: TestCleanAndStats (0.01s)
+=== RUN   TestBankFix
+--- PASS: TestBankFix (0.00s)
+=== RUN   TestDrawsAndJournal
+--- PASS: TestDrawsAndJournal (0.00s)
+=== RUN   TestComposeScene
+--- PASS: TestComposeScene (0.00s)
+=== RUN   TestReleaseAndMeasure
+--- PASS: TestReleaseAndMeasure (0.00s)
+=== RUN   TestVersionInResources
+--- PASS: TestVersionInResources (0.00s)
+=== RUN   TestGameTouchpadOption
+--- PASS: TestGameTouchpadOption (0.00s)
+=== RUN   TestDockDetect
+--- PASS: TestDockDetect (0.00s)
+=== RUN   TestDockDraw
+--- PASS: TestDockDraw (0.00s)
+=== RUN   TestDockRun
+--- PASS: TestDockRun (0.00s)
+=== RUN   TestFrameRate
+--- PASS: TestFrameRate (0.00s)
+=== RUN   TestHudBgAlpha
+--- PASS: TestHudBgAlpha (0.00s)
+=== RUN   TestSteamShowsFPS
+--- PASS: TestSteamShowsFPS (0.00s)
+=== RUN   TestHud
+--- PASS: TestHud (0.00s)
+=== RUN   TestOverlay
+    hud_windows_test.go:68: BM_HUD is not set
+--- SKIP: TestOverlay (0.00s)
+=== RUN   TestPlaces
+--- PASS: TestPlaces (0.00s)
+=== RUN   TestTask
+--- PASS: TestTask (0.00s)
+=== RUN   TestCaptionHit
+--- PASS: TestCaptionHit (0.00s)
+=== RUN   TestFrame
+--- PASS: TestFrame (0.00s)
+=== RUN   TestPictures
+    pictures_windows_test.go:20: BM_PICTURES is not set
+--- SKIP: TestPictures (0.00s)
+=== RUN   TestGoal
+--- PASS: TestGoal (0.00s)
+=== RUN   TestReady
+--- PASS: TestReady (0.00s)
+=== RUN   TestOutageSummary
+--- PASS: TestOutageSummary (0.00s)
+=== RUN   TestEndStep
+--- PASS: TestEndStep (0.00s)
+=== RUN   TestRedact
+--- PASS: TestRedact (0.00s)
+=== RUN   TestGoalPowerPlan
+--- PASS: TestGoalPowerPlan (3.01s)
+=== RUN   TestOutageRecord
+--- PASS: TestOutageRecord (0.00s)
+=== RUN   TestEndOfCharge
+--- PASS: TestEndOfCharge (0.01s)
+=== RUN   TestProblemReport
+    plan_windows_test.go:183: BlackoutMode 3.5.0, setup
+        Windows 10.0.26100
+         
+        administrator: false, language: ru
+        found: {Ready:false Vendor: Model: Fan:false Limit:false Nvidia:false Battery:false Hz:false}
+        battery: ok=true external=false charging=0 50%, 30000 of 60000 mWh, rate -16000 mW
+        mode: "normal", video card: "", usb hubs: 0, power bank: 0 Wh
+        schedule: known=false usable=false state=""
+        update: "" ""
+        made: 2027-01-02 10:32:12 +0000
+--- PASS: TestProblemReport (0.01s)
+PASS
+ok  	blackoutmode	3.205s
