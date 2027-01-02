@@ -1,0 +1,48 @@
+name: Check on Windows
+on:
+  push:
+    branches: ["check-*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version: "1.24", cache: false}
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -y -q llvm zip
+          sh tools/build.sh
+      - uses: actions/upload-artifact@v4
+        with: {name: dist, path: dist}
+  windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: dist, path: dist}
+      - uses: actions/setup-go@v5
+        with: {go-version: "1.24", cache: false}
+      - name: Tests on Windows
+        shell: bash
+        run: |
+          mkdir -p shots
+          go test -v . 2>&1 | tee shots/gotest.txt; exit ${PIPESTATUS[0]}
+      - name: Check
+        if: always()
+        shell: pwsh
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: ./check.ps1
+      - name: Keep the pictures
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p shots && mkdir pub && cp -r shots pub/ && cd pub
+          git init -q -b smoke
+          git config user.name "vKardin"
+          git config user.email "63503018+vkardin@users.noreply.github.com"
+          git add -A && git commit -qm "Pictures ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" smoke

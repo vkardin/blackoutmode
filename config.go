@@ -32,6 +32,8 @@ type Config struct {
 	VPN           []string
 	GPUWatch      bool
 	LowWarn       bool
+	SoftEnd       bool // switch the laptop off properly before the battery is empty
+	SoftEndPct    int
 	Hotkey        bool
 
 	Widget        string // "off", "auto" (shown in blackout mode) or "on"
@@ -121,11 +123,12 @@ func DefaultConfig() Config {
 		PauseServices: true,
 		Services: []string{"dsaservice", "dsaupdateservice", "systemusagereportsvc", "esrv_svc",
 			"inteltelemetryagent", "intelcollectorservice", "presentmonsharedservice", "wsearch", "sysmain"},
-		PauseVPN: true,
-		VPN:      []string{"surfshark", "cloudflarewarp", "tailscale"},
-		GPUWatch: true,
-		LowWarn:  true,
-		Hotkey:   true,
+		PauseVPN:   true,
+		VPN:        []string{"surfshark", "cloudflarewarp", "tailscale"},
+		GPUWatch:   true,
+		LowWarn:    true,
+		SoftEndPct: 3,
+		Hotkey:     true,
 
 		Widget:        "auto",
 		WidgetCorner:  "tr",
@@ -287,6 +290,12 @@ func ParseConfig(text string) Config {
 			c.GPUWatch = parseBool(val, c.GPUWatch)
 		case "low_warn":
 			c.LowWarn = parseBool(val, c.LowWarn)
+		case "soft_end":
+			c.SoftEnd = parseBool(val, c.SoftEnd)
+		case "soft_end_pct":
+			if n, err := strconv.Atoi(val); err == nil {
+				c.SoftEndPct = clamp(n, 2, 20)
+			}
 		case "hotkey":
 			c.Hotkey = parseBool(val, c.Hotkey)
 		case "widget":
@@ -510,6 +519,10 @@ func (c Config) Serialize() string {
 	w("gpu_watch = %s", b2s(c.GPUWatch))
 	w("# Предупреждать, когда в батарее осталось 30%% и 10%%.")
 	w("low_warn = %s", b2s(c.LowWarn))
+	w("# Выключать ноутбук штатно, когда заряд на исходе, и на скольких процентах.")
+	w("# Чуть раньше программа попросит закрыться то, что грузит процессор в фоне.")
+	w("soft_end = %s", b2s(c.SoftEnd))
+	w("soft_end_pct = %d", c.SoftEndPct)
 	w("# Включать и выключать режим клавишами Ctrl+Alt+B.")
 	w("hotkey = %s", b2s(c.Hotkey))
 	w("")

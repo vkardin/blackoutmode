@@ -700,14 +700,18 @@ func (a *app) journalAt(end time.Time) {
 	}
 	path := filepath.Join(a.tables, "outages.csv")
 	head := ""
-	if _, err := os.Stat(path); err != nil {
-		head = "\xef\xbb\xbfначало;конец;минут;заряд в начале, %;заряд в конце, %;расход от батареи, Вт;взято у павербанка, Вт*ч\r\n"
+	if data, err := os.ReadFile(path); err != nil {
+		head = "\xef\xbb\xbf" + outagesHead + "\r\n"
+	} else if up, ok := UpgradeHead(data); ok {
+		os.WriteFile(path, up, 0o644)
 	}
-	line := fmt.Sprintf("%s;%s;%d;%d;%d;%.1f;%.0f\r\n", start.Format("2006-01-02 15:04"), end.Format("2006-01-02 15:04"),
-		mins, a.st.OutagePct, a.percent(), a.st.LastDrawW, a.st.BankUsedWh)
+	top := TopShares(a.st.OutageProcs, 5)
+	line := fmt.Sprintf("%s;%s;%d;%d;%d;%.1f;%.0f;%.0f;%s\r\n", start.Format("2006-01-02 15:04"), end.Format("2006-01-02 15:04"),
+		mins, a.st.OutagePct, a.percent(), a.st.LastDrawW, a.st.BankUsedWh, a.st.OutageWh, SharesText(top))
 	if f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
 		f.WriteString(head + line)
 		f.Close()
 	}
+	a.summary = OutageSummary(mins, a.st.OutagePct, a.percent(), a.st.OutageWh, a.st.BankUsedWh, top)
 	a.log("outage finished: %d min, battery %d%% -> %d%%, power bank gave about %.0f Wh", mins, a.st.OutagePct, a.percent(), a.st.BankUsedWh)
 }

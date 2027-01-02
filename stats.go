@@ -21,6 +21,8 @@ type outageRow struct {
 	PctA   int     `json:"pctA"`
 	PctB   int     `json:"pctB"`
 	BankWh float64 `json:"bankWh"`
+	Wh     float64 `json:"wh,omitempty"`  // spent by the laptop
+	Top    []share `json:"top,omitempty"` // who kept the processor busy
 }
 
 // drawPoint is one minute of the last run on battery.
@@ -110,7 +112,12 @@ func BuildStats(powerCSV, outagesCSV string, now time.Time) statsData {
 		if !OutageWorthLogging(mins, a, b, bank) {
 			continue
 		}
-		d.Outages = append(d.Outages, outageRow{Start: r[0], End: r[1], Mins: mins, PctA: a, PctB: b, BankWh: bank})
+		row := outageRow{Start: r[0], End: r[1], Mins: mins, PctA: a, PctB: b, BankWh: bank}
+		if len(r) >= 9 { // written by 3.5.0 and newer
+			row.Wh, _ = strconv.ParseFloat(r[7], 64)
+			row.Top = ParseShares(r[8])
+		}
+		d.Outages = append(d.Outages, row)
 		if t, err := time.ParseInLocation("2006-01-02 15:04", r[0], now.Location()); err == nil && t.After(weekAgo) {
 			d.WeekCount++
 			d.WeekMins += mins

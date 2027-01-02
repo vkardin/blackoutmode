@@ -26,7 +26,7 @@ import (
 const (
 	appName  = "BlackoutMode"
 	appTitle = "Режим отключения"
-	version  = "3.4.1"
+	version  = "3.5.0"
 	wndClass = appName + "Window"
 )
 
@@ -812,14 +812,20 @@ type state struct {
 	FirstRunDone    bool                          `json:"first_run_done"`
 	BankLeftWh      float64                       `json:"bank_left_wh"`
 	BankKnown       bool                          `json:"bank_known"`
-	BankMarkPct     *float64                      `json:"bank_mark_pct,omitempty"`  // charge the user gave last time
-	BankModelWh     float64                       `json:"bank_model_wh"`            // counted since then, without the factor
-	BankFactor      float64                       `json:"bank_factor,omitempty"`    // learned from the corrections
-	BankWeight      float64                       `json:"bank_weight,omitempty"`    // W*h of corrections behind the factor
-	Draws           map[string]float64            `json:"draws,omitempty"`          // remembered draw by kind of work, W
-	DrawDocks       map[string]map[string]float64 `json:"draw_docks,omitempty"`     // with which docks it was learned, as shares
-	Docks           map[string]dockSaved          `json:"docks,omitempty"`          // measured docks
-	DockIgnore      []string                      `json:"dock_ignore,omitempty"`    // hubs the user said are a part of the laptop
+	BankMarkPct     *float64                      `json:"bank_mark_pct,omitempty"` // charge the user gave last time
+	BankModelWh     float64                       `json:"bank_model_wh"`           // counted since then, without the factor
+	BankFactor      float64                       `json:"bank_factor,omitempty"`   // learned from the corrections
+	BankWeight      float64                       `json:"bank_weight,omitempty"`   // W*h of corrections behind the factor
+	Draws           map[string]float64            `json:"draws,omitempty"`         // remembered draw by kind of work, W
+	DrawDocks       map[string]map[string]float64 `json:"draw_docks,omitempty"`    // with which docks it was learned, as shares
+	Docks           map[string]dockSaved          `json:"docks,omitempty"`         // measured docks
+	DockIgnore      []string                      `json:"dock_ignore,omitempty"`   // hubs the user said are a part of the laptop
+	OutageWh        float64                       `json:"outage_wh,omitempty"`     // spent by the laptop in this outage, W*h
+	OutageProcs     map[string]float64            `json:"outage_procs,omitempty"`  // processor time by program in this outage, s
+	Goal            string                        `json:"goal,omitempty"`          // last until: "light" or a moment
+	GoalLevel       int                           `json:"goal_level,omitempty"`
+	GoalPrev        int                           `json:"goal_prev,omitempty"`      // brightness before the goal
+	GoalSet         int                           `json:"goal_set,omitempty"`       // and the one set for it
 	LastSeen        string                        `json:"last_seen,omitempty"`      // the last time the program was surely running
 	SeenNvidia      bool                          `json:"seen_nvidia,omitempty"`    // a separate NVIDIA card has been seen on this laptop
 	MeasureBaseW    float64                       `json:"measure_base_w,omitempty"` // the last comparison: draw without saving
@@ -933,6 +939,12 @@ type app struct {
 	heldLogged    string
 	stretched     string // the outage the user was told the charge may not last
 	sched         schedCtl
+	goalAt        time.Time // when the step of saving has changed last
+	goalTold      bool
+	summary       string // the word about the outage that has just ended
+	endState      int
+	endSeen       int
+	endAt         time.Time
 	widgetKey     string
 	hudWin        uintptr
 	hud           *hudRun
@@ -1034,7 +1046,7 @@ func (a *app) reloadConfigIfChanged() {
 		return
 	}
 	a.loadConfig()
-	a.log("config reloaded: %+v", a.cfg)
+	a.log("config reloaded: %+v", a.cfg.public())
 	a.setHotkey()
 	a.reapply()
 }
@@ -1075,9 +1087,9 @@ func (a *app) desired() ([]target, string) {
 	switch a.st.Mode {
 	case modeBlackout:
 		if a.track != nil && a.track.Kind == modeLite {
-			return liteTargets(a.cfg), overlayEfficiency
+			return append(liteTargets(a.cfg), goalTargets(a.st.GoalLevel)...), overlayEfficiency
 		}
-		return savingTargets(a.cfg), overlayEfficiency
+		return append(savingTargets(a.cfg), goalTargets(a.st.GoalLevel)...), overlayEfficiency
 	case modeFilm, modeWork, modeQuiet:
 		return savingTargets(a.cfg), overlayEfficiency
 	case modeGame, modeBuild:
@@ -1234,7 +1246,7 @@ func (a *app) enable(reason string) {
 	a.st.Mode = modeBlackout
 	problems := a.applyPower()
 	if !a.quiet || a.st.OutageStart == "" { // a measurement in the middle of an outage does not split its record
-		a.st.OutageStart, a.st.OutagePct, a.st.BankUsedWh = time.Now().Format(time.RFC3339), a.percent(), 0
+		a.outageBegins()
 	}
 	a.saveState()
 	a.gpu, a.gpuUsers, a.gpuTicks, a.gpuAwake, a.gpuCalm, a.gpuAsked, a.gpuLogged = gpuUnknown, nil, 0, 0, 0, false, false
@@ -1343,7 +1355,9 @@ func (a *app) disable(reason string) {
 		a.leaveTrack("blackout mode is off")
 	}
 	a.st.Mode = modeNone
+	a.summary = ""
 	if !a.quiet {
+		a.goalOver()
 		a.journal()
 	}
 	a.gpu, a.gpuUsers = gpuUnknown, nil
@@ -1360,6 +1374,10 @@ func (a *app) disable(reason string) {
 	a.saveState()
 	a.planReturn(steps)
 	a.refresh()
+	if a.summary != "" {
+		a.balloon("Режим отключения выключен", a.summary, false)
+		return
+	}
 	a.balloon("Режим отключения выключен", "Обычные настройки возвращаются по очереди за минуту, чтобы не нагружать драйверы.", false)
 }
 
@@ -1813,6 +1831,7 @@ func (a *app) tick() {
 	a.bat, a.batOK = b, ok && b.BatteryPresent != 0
 	a.dockScan()
 	if w := a.lastDraw(); a.batOK && b.AcOnLine != 0 && a.st.Mode == modeBlackout && w > 1 && dt > 0 && dt < 0.02 {
+		a.st.OutageWh += w * dt
 		// what the power bank has given: the work of the laptop plus battery charging
 		if r := float64(b.Rate) / 1000; b.Charging != 0 && r > 0 && r < 300 {
 			w += r
@@ -1853,6 +1872,9 @@ func (a *app) tick() {
 		a.dockTick(rate)
 		if ac == 0 {
 			if rate < -0.5 && rate > -300 {
+				if a.st.Mode == modeBlackout && dt > 0 && dt < 0.02 {
+					a.st.OutageWh += -rate * dt
+				}
 				a.draws = append(a.draws, -rate)
 				if len(a.draws) > 12 {
 					a.draws = a.draws[1:]
@@ -1908,7 +1930,7 @@ func (a *app) tick() {
 		}
 	}
 	if a.ticks%12 == 0 {
-		if avg, ok := a.avgDraw(); ok && !a.onAC() && len(a.draws) >= 6 {
+		if avg, ok := a.avgDraw(); ok && !a.onAC() && len(a.draws) >= 6 && a.st.GoalLevel == 0 { // a goal squeezes the draw, that is not the usual one
 			if a.st.Draws == nil {
 				a.st.Draws = map[string]float64{}
 			}
@@ -1925,6 +1947,7 @@ func (a *app) tick() {
 		a.saveState()
 	}
 	a.lowBatteryWarn()
+	a.endTick()
 	a.v2Tick()
 	a.scheduleTick()
 	a.powerLog()
@@ -2042,6 +2065,7 @@ func (a *app) sampleProcs() {
 		total := float64(elapsed.Nanoseconds()/100) * float64(runtime.NumCPU())
 		hogs := []hog{}
 		for name, g := range by {
+			a.countShares(name, float64(g.delta)/1e7)
 			pct := float64(g.delta) * 100 / total
 			if pct >= 0.3 && !protectedProcs[name] {
 				hogs = append(hogs, hog{Name: name, Exe: g.exe, CPU: pct, Count: g.count})
@@ -2052,6 +2076,7 @@ func (a *app) sampleProcs() {
 			hogs = hogs[:8]
 		}
 		a.hogs = hogs
+		PruneShares(a.st.OutageProcs, 60)
 	}
 	a.prevCPU, a.prevCPUAt = cur, now
 }
@@ -2655,7 +2680,7 @@ func wndProc(hwnd, msg, wparam, lparam uintptr) uintptr {
 
 func (a *app) startupReport() {
 	a.log("---- %s %s started, administrator=%v, data dir: %s", appName, version, a.elevated, a.dir)
-	a.log("config: %+v", a.cfg)
+	a.log("config: %+v", a.cfg.public())
 	a.log("state: mode=%q saved plans=%d", a.st.Mode, len(a.st.Schemes))
 	if scheme, ok := activeScheme(); ok {
 		a.log("active power plan: %s", guidStr(scheme))
@@ -2832,7 +2857,8 @@ func main() {
 		a.st.OutageStart != "" && time.Since(seen) > 20*time.Minute {
 		a.log("the program was not running since %s, the outage record is split there", seen.Format("2006-01-02 15:04"))
 		a.journalAt(seen)
-		a.st.OutageStart, a.st.OutagePct, a.st.BankUsedWh = time.Now().Format(time.RFC3339), a.percent(), 0
+		a.summary = ""
+		a.outageBegins()
 		a.saveState()
 	}
 	// A return cut short by a crash or a reboot is finished, slowly.

@@ -135,13 +135,20 @@ func uiWndProc(hwnd, msg, wp, lp uintptr) uintptr {
 			rc[0], rc[1], rc[2], rc[3] = rc[0]+x, rc[1]+y, rc[2]-x, rc[3]-y
 		}
 		return 0
-	case 0x0085: // WM_NCPAINT: there is no frame of Windows to draw
+	case 0x0085, 0x00AE, 0x00AF: // WM_NCPAINT, WM_NCUAHDRAWCAPTION, WM_NCUAHDRAWFRAME: there is no frame of Windows to draw
 		if u != nil && !u.panel {
 			return 0
 		}
 	case 0x0086: // WM_NCACTIVATE
 		if u != nil && !u.panel {
 			r, _, _ := pDefWindowProc.Call(hwnd, msg, wp, ^uintptr(0))
+			return r
+		}
+	case 0x000C, 0x0080, 0x007D, 0x0112: // WM_SETTEXT, WM_SETICON, WM_STYLECHANGED, WM_SYSCOMMAND
+		// Windows may draw its own caption right here, past WM_NCPAINT
+		if u != nil && !u.panel && u.hwnd != 0 {
+			r, _, _ := pDefWindowProc.Call(hwnd, msg, wp, lp)
+			u.repaintBar()
 			return r
 		}
 	case 0x0047: // WM_WINDOWPOSCHANGED
@@ -165,11 +172,13 @@ func uiWndProc(hwnd, msg, wp, lp uintptr) uintptr {
 				Hover       uint32
 			}{24, 0x2 | 0x10, hwnd, 0}
 			puTrackMouse.Call(uintptr(unsafe.Pointer(&t)))
+			return 0 // or Windows lights up buttons of its own
 		}
 	case 0x02A2: // WM_NCMOUSELEAVE
 		if u != nil && !u.panel {
 			u.down = 0
 			u.setHot(0)
+			return 0
 		}
 	case 0x00A1, 0x00A3: // WM_NCLBUTTONDOWN, WM_NCLBUTTONDBLCLK
 		if u != nil && !u.panel && (wp == hitMin || wp == hitMax || wp == hitClose) {
@@ -495,7 +504,9 @@ func runUI(view, link string) int {
 	px := u.px
 	var x, y, w, h int32
 	show := false // maximized
-	style, ex := uintptr(0x00C00000|0x00040000|0x00020000|0x00010000|0x00080000|0x02000000), uintptr(0x00040000)
+	// No WS_SYSMENU: a window cut by a region loses the theme, and Windows
+	// would now and then draw the old grey buttons over ours.
+	style, ex := uintptr(0x00C00000|0x00040000|0x00020000|0x00010000|0x02000000), uintptr(0x00040000)
 	if u.panel {
 		w, h = px(340), px(430)
 		x, y = r-w-px(12), b-h-px(12)
